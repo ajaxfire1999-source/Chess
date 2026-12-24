@@ -237,7 +237,8 @@
   .clock b { font-size: 24px; font-variant-numeric: tabular-nums; }
   .clock.active { color: #26302b; background: #ecead8; } /* whose clock is running */
   .clock.low { color: #ffffff; background: #b93a26; }    /* under 20 seconds */
-  #their-clock { margin-bottom: 10px; }
+  #turn, #rules-line { line-height: 1.25; }
+  #game > .bar:first-child { margin-bottom: 10px; }
   #my-clock { margin-top: 10px; }
 
   /* A message that only appears if the game's code can't start */
@@ -285,6 +286,9 @@
   }
   #setup h2 { font-size: 40px; margin: 0 0 24px; }
   #setup p { font-size: 16px; line-height: 1.5; margin: 18px 0 22px; }
+  #setup label { display: flex; justify-content: space-between; margin-top: 4px; font-size: 17px; font-weight: bold; }
+  #setup input { width: 100%; margin: 10px 0 0; accent-color: #e0b23c; cursor: pointer; }
+  #rules-line { font: 13px Arial, sans-serif; color: #a9b8a4; } /* the rules of an online game */
   #time-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   #time-choices button {
     padding: 12px 4px;
@@ -316,7 +320,7 @@
   #controls button:hover { background: #ffffff; }
 
   #turn {
-    margin: 0 0 10px;
+    margin: 0;
     font: bold 18px Arial, sans-serif;
     color: #ecead8;
   }
@@ -332,6 +336,15 @@
   }
   .rank { top: 4px; left: 5px; }
   .file { bottom: 3px; right: 5px; }
+
+  /* Short screens, like Chromebooks: squeeze the rules screen so it all fits */
+  @media (max-height: 740px) {
+    #setup h2 { font-size: 28px; margin-bottom: 12px; }
+    #setup p { margin: 10px 0 12px; font-size: 15px; line-height: 1.35; }
+    #time-choices { gap: 7px; }
+    #time-choices button { padding: 6px 4px; }
+    #setup > button { display: inline-block; width: 47%; margin: 0 1% 0; padding: 12px 0; font-size: 18px; }
+  }
 
   /* Tighter buttons and clocks on phones */
   @media (max-width: 420px) {
@@ -378,7 +391,10 @@
 <!-- Screen 2: the chess board, hidden until you press Play -->
 <div id="game" class="hidden">
   <div class="bar">
-    <p id="turn">White to move</p>
+    <div>
+      <p id="turn">White to move</p>
+      <div id="rules-line" class="hidden"></div>
+    </div>
     <div id="their-clock" class="clock"><span id="their-clock-name"></span><b id="their-clock-time"></b></div>
   </div>
   <div id="board"></div>
@@ -441,9 +457,15 @@
 
 <!-- Screen 6: the time picker, shown before a game -->
 <div id="setup" class="hidden">
-  <h2>Choose a Time</h2>
+  <h2 id="setup-title">Choose a Time</h2>
   <div id="time-choices"></div>
   <p id="time-help"></p>
+  <!-- Only for games with a friend. Solo games use the main Settings -->
+  <div id="friend-rules" class="hidden">
+    <label for="friend-battle"><span>Battle chance</span><span id="friend-battle-value"></span></label>
+    <input id="friend-battle" type="range" min="0" max="100" step="5">
+    <p>Both players get these same rules, and rematches keep them.</p>
+  </div>
   <button id="setup-start">Start Game</button>
   <button id="setup-back">Back</button>
 </div>
@@ -496,6 +518,7 @@
     { minutes: 30, increment: 0,  name: "Classical" },
     { minutes: 0,  increment: 0,  name: "Take your time" }
   ];
+  let friendBattleChance = 20;      // the battle chance for the next game you create online
   let chosenTime = timeControls[3]; // 5 minutes, no increment
   let gameTime = chosenTime;        // what the current game is using
   const clocks = { white: 0, black: 0 }; // milliseconds left
@@ -842,6 +865,11 @@
     show("my-clock", myColor);
     show("their-clock", otherColor(myColor));
     document.getElementById("their-clock-name").textContent = online ? "Opponent" : "Computer";
+  }
+
+  // The rules of a game with a friend, like "5 min, 40% battle chance"
+  function rulesText(rules) {
+    return timeLabel(rules.time) + ", " + rules.battleChance + "% battle chance";
   }
 
   function timeLabel(time) {
@@ -3257,13 +3285,14 @@
 
     openPeer(CODE_PREFIX + code, () => {
       document.getElementById("lobby-code").textContent = code;
-      lobbyMessage("Send this code to a friend. The game starts when they join. Time: " + timeLabel(chosenTime));
+      lobbyMessage("Send this code to a friend. The game starts when they join. " +
+                   rulesText({ battleChance: friendBattleChance, time: chosenTime }) + ".");
       peer.on("connection", connection => {
         if (online) return connection.close(); // someone is already playing
         connection.on("open", () => {
           if (online) return connection.close();
           // The creator plays white, and their settings are used for battles
-          const rules = { battleChance: settings.battleChance, time: chosenTime };
+          const rules = { battleChance: friendBattleChance, time: chosenTime };
           connection.send({ type: "start", rules: rules });
           startOnlineGame(connection, "white", rules);
         });
@@ -3394,6 +3423,11 @@
     newGameButton.textContent = online ? "Rematch" : "New Game";
     newGameButton.classList.toggle("hidden", Boolean(online && !(result && online.connected)));
     document.getElementById("home-button").textContent = online ? "Leave Game" : "Home";
+
+    // Online, show the rules so both players know they match
+    const line = document.getElementById("rules-line");
+    line.classList.toggle("hidden", !online);
+    if (online) line.textContent = rulesText(online.rules);
   }
 
   // ---------- Starting up ----------
@@ -3412,8 +3446,25 @@
     setupFrom = from;
     document.getElementById(from).classList.add("hidden");
     document.getElementById("setup").classList.remove("hidden");
+    const withFriend = from === "lobby";
+    document.getElementById("setup-title").textContent = withFriend ? "Game Rules" : "Choose a Time";
+    document.getElementById("setup-start").textContent = withFriend ? "Create Game" : "Start Game";
+    document.getElementById("friend-rules").classList.toggle("hidden", !withFriend);
+    if (withFriend) {
+      friendBattleChance = settings.battleChance; // start from your usual setting
+      showFriendBattle();
+    }
     showTimes();
   }
+
+  function showFriendBattle() {
+    document.getElementById("friend-battle").value = friendBattleChance;
+    document.getElementById("friend-battle-value").textContent = friendBattleChance + "%";
+  }
+  document.getElementById("friend-battle").addEventListener("input", function (event) {
+    friendBattleChance = Number(event.target.value);
+    showFriendBattle();
+  });
 
   function showTimes() {
     const box = document.getElementById("time-choices");
