@@ -81,6 +81,24 @@
   /* The piece you picked up */
   .selected { box-shadow: inset 0 0 0 5px #e0b23c; }
 
+  /* An attack about to happen: an arrow, a lunging attacker and a shaking target */
+  #board { position: relative; }
+  #attack-arrow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+  .square.attacking { background: #e8a33a; }
+  .square.under-attack { background: #d2452f; animation: danger 0.5s infinite alternate; }
+  .attacking .piece { position: relative; z-index: 4; }
+  .under-attack .piece { position: relative; z-index: 2; animation: tremble 0.12s infinite alternate; }
+  .attacking.battle .piece { animation: lunge 0.5s 3 ease-in-out; }
+  .attacking.capture .piece { animation: swoop 0.7s ease-in forwards; }
+  @keyframes danger { to { background: #ff8a6b; } }
+  @keyframes tremble { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
+  @keyframes lunge { 45% { transform: translate(calc(var(--reach-x) * 0.4), calc(var(--reach-y) * 0.4)); } }
+  @keyframes swoop { 25% { transform: translate(calc(var(--reach-x) * -0.08), calc(var(--reach-y) * -0.08)); }
+                     to { transform: translate(var(--reach-x), var(--reach-y)); } }
+  @media (prefers-reduced-motion: reduce) {
+    .attacking .piece, .under-attack, .under-attack .piece { animation: none !important; }
+  }
+
   /* Squares it can move to: a see-through dark layer over the square */
   .available::after {
     content: "";
@@ -186,6 +204,11 @@
     cursor: pointer;
   }
   #duel button:hover { background: #ffffff; }
+  /* The first time a rule is explained, hide everything except the screen itself */
+  #duel.reading h2, #duel.reading #duel-story, #duel.reading #duel-message { visibility: hidden; }
+  #duel.reading #attack-button, #duel.reading #special-button, #duel.reading #roll-button { display: none; }
+  #lesson-continue.waiting { visibility: hidden; }
+
   #attack-button, #special-button, #roll-button { touch-action: none; user-select: none; }
 
   /* The "are you sure?" pop-up */
@@ -259,6 +282,15 @@
     animation: show-problem 0s 1.5s forwards; /* wait, so it never flashes up normally */
   }
   @keyframes show-problem { to { visibility: visible; } }
+
+  /* When this version was made, in the bottom corner of the home screen */
+  #last-updated {
+    position: fixed;
+    right: 14px;
+    bottom: 10px;
+    font: 13px Arial, sans-serif;
+    color: #a9b8a4;
+  }
 
   /* The mute button, in the corner of every screen */
   #mute-button {
@@ -339,13 +371,78 @@
   .rank { top: 4px; left: 5px; }
   .file { bottom: 3px; right: 5px; }
 
+  /* The position editor */
+  #editor {
+    --board-size: min(88vw, calc(100vh - 372px), 520px);
+    width: min(94vw, 540px);
+    text-align: center;
+    font-family: Arial, sans-serif;
+    color: #ecead8;
+  }
+  #editor h2 { font-size: 28px; margin: 0 0 10px; }
+  #edit-board {
+    width: var(--board-size);
+    aspect-ratio: 1;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    border: 4px solid #141a17;
+    border-radius: 4px;
+  }
+  #edit-board .square { cursor: pointer; }
+  #edit-board .square:hover { box-shadow: inset 0 0 0 3px #e0b23c; }
+  #edit-pieces { display: grid; grid-template-columns: repeat(7, minmax(0, 44px)); justify-content: center; gap: 5px; margin: 10px 0; }
+  #edit-pieces button {
+    height: 40px;
+    padding: 0;
+    font: bold 13px Arial, sans-serif;
+    color: #26302b;
+    background: #8fa893;
+    border: 3px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  #edit-pieces button:hover { background: #a9b8a4; }
+  #edit-pieces button[aria-pressed="true"] { background: #ecead8; border-color: #f0c24b; }
+  #edit-pieces .piece { font-size: 27px; }
+  #edit-options, #edit-actions { display: flex; justify-content: center; gap: 8px; }
+  #edit-options button, #edit-actions button {
+    flex: 1;
+    max-width: 180px;
+    padding: 9px 4px;
+    font: bold 14px Arial, sans-serif;
+    color: #ecead8;
+    background: #3a4a42;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  #edit-options button:hover { background: #4a5d53; }
+  #edit-actions button { padding: 12px 4px; font-size: 17px; color: #26302b; background: #ecead8; }
+  #edit-actions button:hover { background: #ffffff; }
+  #edit-message { min-height: 2.5em; margin: 8px 0; font-size: 15px; line-height: 1.25; }
+  #edit-message.problem { color: #ff8a73; }
+
+  /* On wide screens, the tools go beside the board */
+  @media (min-width: 800px) {
+    #editor {
+      --board-size: min(calc(100vh - 60px), 560px);
+      width: auto;
+      display: grid;
+      grid-template-columns: auto 330px;
+      gap: 32px;
+      align-items: center;
+    }
+  }
+
   /* Short screens, like Chromebooks: squeeze the rules screen so it all fits */
   @media (max-height: 740px) {
     #setup h2 { font-size: 28px; margin-bottom: 12px; }
     #setup p { margin: 10px 0 12px; font-size: 15px; line-height: 1.35; }
     #time-choices { gap: 7px; }
     #time-choices button { padding: 6px 4px; }
-    #setup > button { display: inline-block; width: 47%; margin: 0 1% 0; padding: 12px 0; font-size: 18px; }
+    #setup > button { display: inline-block; width: 47%; margin: 0 1% 8px; padding: 12px 0; font-size: 17px; }
   }
 
   /* Tighter buttons and clocks on phones */
@@ -388,6 +485,7 @@
   <button id="play-button">Play</button>
   <button id="online-button">Play Online</button>
   <button id="settings-button">Settings</button>
+  <div id="last-updated"></div>
 </div>
 
 <!-- Screen 2: the chess board, hidden until you press Play -->
@@ -419,6 +517,7 @@
   <button id="attack-button">Attack</button>
   <button id="special-button">Special</button>
   <button id="roll-button">Roll</button>
+  <button id="lesson-continue" class="hidden">Continue</button>
   <button id="duel-continue">Continue</button>
 </div>
 
@@ -427,7 +526,7 @@
   <h2>Settings</h2>
   <label for="battle-chance"><span>Battle chance</span><span id="battle-chance-value"></span></label>
   <input id="battle-chance" type="range" min="0" max="100" step="5">
-  <p>How often a capture has to be won in a battle. It's the same for both sides.</p>
+  <p>How often a capture has to be won in a battle. It's the same for both sides, and there are never battles two moves in a row.</p>
   <label for="sound-volume"><span>Sound effects</span><span id="sound-volume-value"></span></label>
   <input id="sound-volume" type="range" min="0" max="100" step="5">
   <label for="music-volume"><span>Music</span><span id="music-volume-value"></span></label>
@@ -440,7 +539,7 @@
   <h2>Play Online</h2>
   <div id="lobby-options">
     <button id="create-button">Create Game</button>
-    <label for="code-input">Or enter a friend's code</label>
+    <label for="code-input">Or enter your opponent's code</label>
     <input id="code-input" maxlength="5" autocomplete="off" spellcheck="false">
     <button id="join-button">Join Game</button>
   </div>
@@ -469,14 +568,34 @@
   <h2 id="setup-title">Choose a Time</h2>
   <div id="time-choices"></div>
   <p id="time-help"></p>
-  <!-- Only for games with a friend. Solo games use the main Settings -->
-  <div id="friend-rules" class="hidden">
-    <label for="friend-battle"><span>Battle chance</span><span id="friend-battle-value"></span></label>
-    <input id="friend-battle" type="range" min="0" max="100" step="5">
+  <!-- Only for games with an opponent. Solo games use the main Settings -->
+  <div id="opponent-rules" class="hidden">
+    <label for="opponent-battle"><span>Battle chance</span><span id="opponent-battle-value"></span></label>
+    <input id="opponent-battle" type="range" min="0" max="100" step="5">
     <p>Both players get these same rules, and rematches keep them.</p>
   </div>
   <button id="setup-start">Start Game</button>
+  <button id="setup-custom">Custom Position</button>
   <button id="setup-back">Back</button>
+</div>
+
+<!-- Screen 7: the position editor, for games against the computer -->
+<div id="editor" class="hidden">
+  <div id="edit-board"></div>
+  <div>
+    <h2>Custom Position</h2>
+    <div id="edit-pieces"></div>
+    <div id="edit-options">
+      <button id="edit-standard">Normal Setup</button>
+      <button id="edit-clear">Clear Board</button>
+      <button id="edit-first"></button>
+    </div>
+    <p id="edit-message" aria-live="polite"></p>
+    <div id="edit-actions">
+      <button id="edit-play">Play</button>
+      <button id="edit-back">Back</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -529,7 +648,7 @@
     { minutes: 30, increment: 0,  name: "Classical" },
     { minutes: 0,  increment: 0,  name: "Take your time" }
   ];
-  let friendBattleChance = 20;      // the battle chance for the next game you create online
+  let opponentBattleChance = 20;      // the battle chance for the next game you create online
   let chosenTime = timeControls[3]; // 5 minutes, no increment
   let gameTime = chosenTime;        // what the current game is using
   const clocks = { white: 0, black: 0 }; // milliseconds left
@@ -537,8 +656,15 @@
   let turnsPlayed = 0;
   let lastTick = 0;
 
+  // How long the board shows an attack before it happens, in seconds
+  const BATTLE_WARNING = 1.5;
+  const CAPTURE_WARNING = 0.7;
+  let attackShown = null;  // { from, target, isBattle } while an attack is being shown
+  let attackTimer = null;
+  let heldMessages = [];   // messages from your opponent that arrive in the meantime
   let honorPending = false; // a king was just challenged, and hasn't answered yet
   let notice = "";         // a short message shown until the next move
+  let lastMoveBattled = false; // so there are never two battles in a row
   let duel = null;         // the battle being fought, and the capture it decides
   let premove = null;      // { from, to } you chose while the computer was thinking
   let lastMove = null;     // { from, to } of the last move, to highlight it
@@ -838,7 +964,7 @@
   // for White's first move, and stops during battles. When you play the
   // computer, it also stops if you go back to the home screen.
   function isClockRunning() {
-    return gameTime.minutes > 0 && turnsPlayed > 0 && !result && !duel &&
+    return gameTime.minutes > 0 && turnsPlayed > 0 && !result && !duel && !attackShown &&
       (online ? online.connected : isOnBoard());
   }
 
@@ -906,7 +1032,7 @@
     document.getElementById("their-clock-name").textContent = online ? "Opponent" : "Computer";
   }
 
-  // The rules of a game with a friend, like "5 min, 40% battle chance"
+  // The rules of a game with an opponent, like "5 min, 40% battle chance"
   function rulesText(rules) {
     return timeLabel(rules.time) + ", " + rules.battleChance + "% battle chance";
   }
@@ -957,7 +1083,7 @@
   const values = { p: 100, n: 300, b: 300, r: 500, q: 900, k: 0 };
   const CHECKMATE = 100000;
 
-  // The opponent is the computer, or your friend in an online game
+  // The opponent is the computer, or your opponent in an online game
   function isOpponentTurn() {
     return turn !== myColor && !result;
   }
@@ -1079,7 +1205,7 @@
     playSound("guards");
     if (isOpponentTurn()) {
       if (!online) computerTimer = setTimeout(computerAnswersHonor, 1200);
-      return; // online, your friend's computer asks them
+      return; // online, your opponent's computer asks them
     }
     const them = turn === "white" ? "Black" : "White";
     document.getElementById("honor-story").textContent = them + "'s king has challenged your king. " +
@@ -1204,16 +1330,20 @@
 
   // ---------- End of the computer player ----------
 
-  // Put everything back to how it was at the start
-  function newGame() {
-    startPosition.forEach((line, i) => { position[i] = [...line]; });
+  // Put everything back to how it was at the start. A custom position can be
+  // given as { board, turn } to start from that instead.
+  function newGame(custom) {
+    const board = custom ? custom.board : startPosition;
+    board.forEach((line, i) => { position[i] = [...line]; });
     clearTimeout(computerTimer); // cancel any move the computer was about to make
+    cancelAttack();
     premove = null;
     honorPending = false;
+    lastMoveBattled = false;
     notice = "";
     honorBox.close();
     lastMove = null;
-    turn = "white";
+    turn = custom ? custom.turn : "white";
     promoting = null;
     enPassant = null;
     result = null;
@@ -1223,11 +1353,15 @@
     lastTick = performance.now();
     quietMoves = 0;
     touched.clear();
+    // Castling needs the king on its normal square
+    if (position[7][4] !== "K") touched.add("7,4");
+    if (position[0][4] !== "k") touched.add("0,4");
     timesSeen.clear();
     clearSelection();
     recordPosition();
     document.getElementById("promotion").classList.add("hidden");
     drawBoard();
+    scheduleComputer(); // in case it moves first
   }
 
   // Show the four pieces a pawn can become
@@ -1319,7 +1453,7 @@
   function updateVolume() {
     if (!audio) return;
     audio.sound.gain.value = settings.muted ? 0 : settings.soundVolume / 100;
-    audio.music.gain.value = settings.muted ? 0 : settings.musicVolume / 100 * 0.4;
+    audio.music.gain.value = settings.muted || isReading() ? 0 : settings.musicVolume / 100 * 0.4;
   }
 
   function startAudio() {
@@ -1399,10 +1533,27 @@
     draw:     v => { for (const [pitch, delay] of [[440, 0], [440, 0.2]])
                        tone({ type: "triangle", from: pitch, time: 0.35, volume: 0.35 * v, delay: delay }); },
 
+    attackAlert: v => { [[330, 0], [330, 0.16], [494, 0.32]].forEach(([pitch, delay]) =>
+                          tone({ type: "sawtooth", from: pitch, time: delay > 0.3 ? 0.5 : 0.12, volume: 0.32 * v, delay: delay, cutoff: 1700 }));
+                        tone({ from: 90, to: 40, time: 0.4, volume: 0.8 * v, delay: 0.32 }); },
+    swoop:    v => noise({ filter: "bandpass", from: 400, to: 2600, time: 0.6, volume: 0.6 * v, attack: 0.25, sharp: 1.5 }),
+
     // The start and end of a battle
     clash:    v => { noise({ from: 5000, to: 300, time: 0.4, volume: 0.8 * v });
                      tone({ type: "sawtooth", from: 150, to: 45, time: 0.45, volume: 0.5 * v, cutoff: 900 });
                      tone({ type: "square", from: 1900, to: 1700, time: 0.3, volume: 0.07 * v }); },
+    heartbeat: v => { tone({ from: 72, to: 44, time: 0.13, volume: 1 * v });
+                      tone({ from: 62, to: 38, time: 0.15, volume: 0.75 * v, delay: 0.13 }); },
+    stomp:    v => { noise({ from: 500, to: 45, time: 0.45, volume: 1 * v });
+                     tone({ from: 82, to: 26, time: 0.5, volume: 1 * v }); },
+    runAway:  v => { noise({ filter: "bandpass", from: 900, to: 5200, time: 0.4, volume: 0.8 * v, sharp: 1.5 });
+                     [659, 784, 988, 1319].forEach((pitch, i) =>
+                       tone({ type: "triangle", from: pitch, time: 0.13, volume: 0.35 * v, delay: i * 0.07 })); },
+    drum:     v => { tone({ from: 120, to: 48, time: 0.3, volume: 1 * v });
+                     noise({ from: 900, to: 150, time: 0.1, volume: 0.5 * v }); },
+    lockOn:   v => tone({ type: "square", from: 1240, time: 0.06, volume: 0.3 * v, cutoff: 4000 }),
+    horn:     v => { for (const pitch of [147, 220, 294])
+                       tone({ type: "sawtooth", from: pitch * 0.94, to: pitch, time: 0.9, volume: 0.26 * v, attack: 0.05, cutoff: 1300 }); },
     count:    v => tone({ type: "square", from: 440, time: 0.13, volume: 0.16 * v, cutoff: 2500 }),
     go:       v => tone({ type: "square", from: 880, time: 0.4, volume: 0.18 * v, cutoff: 3500 }),
     knockout: v => { noise({ from: 7000, to: 80, time: 1.1, volume: 1 * v });
@@ -1440,6 +1591,8 @@
     // Skill moves
     roll:     v => noise({ filter: "bandpass", from: 1800, to: 600, time: 0.22, volume: 1.2 * v, attack: 0.03, sharp: 1.5 }),
     ready:    v => tone({ type: "triangle", from: 880, to: 1320, time: 0.16, volume: 0.4 * v }),
+    warning:  v => { for (const delay of [0, 0.1])
+                       tone({ type: "square", from: 311, time: 0.09, volume: 0.25 * v, delay: delay, cutoff: 1800 }); },
     release:  v => { noise({ from: 3000, to: 200, time: 0.3, volume: 0.8 * v });
                      tone({ type: "sawtooth", from: 320, to: 70, time: 0.3, volume: 0.35 * v, cutoff: 1200 }); },
 
@@ -1462,7 +1615,7 @@
 
   const lastPlayed = {};
   function playSound(name, volume = 1) {
-    if (!audio || audio.context.state !== "running") return;
+    if (!audio || audio.context.state !== "running" || isReading()) return;
     // Skip repeats that are too close together to hear
     const now = audio.context.currentTime;
     if (now - (lastPlayed[name] || -1) < 0.045) return;
@@ -1522,6 +1675,10 @@
   function stepMusic() {
     if (!audio || audio.context.state !== "running") return;
     const now = audio.context.currentTime;
+    if (isReading()) { // silence while a rule is being explained
+      playing.name = "";
+      return;
+    }
     const name = isFighting() ? "battle" : "calm";
     if (playing.name !== name) playing = { name: name, step: 0, next: now + 0.15 };
     if (playing.next < now - 0.3) playing.next = now + 0.05; // the page was asleep
@@ -1543,24 +1700,101 @@
   function attemptMove(from, to, autoQueen) {
     tickClock();
     if (result) return; // too late, the clock ran out
-    const isPawn = position[from.row][from.col].toLowerCase() === "p";
-    const isEnPassant = isPawn && from.col !== to.col;
-    const isCapture = position[to.row][to.col] !== "" || isEnPassant;
+    const isCapture = isCaptureMove(from, to);
 
     // Online, both players use the settings of whoever created the game
     const rules = online ? online.rules : settings;
-    const battle = isCapture && !isInCheck(turn) && Math.random() * 100 < rules.battleChance;
+    const battle = isCapture && !lastMoveBattled && !isInCheck(turn) && Math.random() * 100 < rules.battleChance;
 
     send({ type: "move", from: from, to: to, autoQueen: autoQueen, battle: battle, clock: clocks[turn] });
     carryOutMove(from, to, autoQueen, battle);
   }
 
+  function isCaptureMove(from, to) {
+    const isPawn = position[from.row][from.col].toLowerCase() === "p";
+    const isEnPassant = isPawn && from.col !== to.col;
+    return position[to.row][to.col] !== "" || isEnPassant;
+  }
+
   function carryOutMove(from, to, autoQueen, battle) {
-    if (battle) {
-      startDuel(from, to, autoQueen);
-    } else {
-      finishMove(from, to, autoQueen);
-    }
+    // If this move is a battle, the very next move can't be one
+    lastMoveBattled = battle;
+
+    const goAhead = () => {
+      if (battle) startDuel(from, to, autoQueen);
+      else finishMove(from, to, autoQueen);
+    };
+    // Both players see a battle coming. A plain capture is only shown to the
+    // player losing a piece, because the other one just chose it.
+    if (battle) showAttack(from, to, true, BATTLE_WARNING, goAhead);
+    else if (isCaptureMove(from, to) && isOpponentTurn()) showAttack(from, to, false, CAPTURE_WARNING, goAhead);
+    else goAhead();
+  }
+
+  // Point out who is attacking whom on the board, then carry on
+  function showAttack(from, to, isBattle, seconds, goAhead) {
+    if (seconds <= 0) return goAhead();
+    // In en passant, the piece being attacked isn't on the square being moved to
+    const target = position[to.row][to.col] !== "" ? to : { row: from.row, col: to.col };
+    attackShown = { from: from, target: target, isBattle: isBattle };
+    clearSelection();
+    playSound(isBattle ? "attackAlert" : "swoop");
+    drawBoard();
+
+    const finish = () => {
+      if (!isOnBoard()) { // you're on another screen, so wait for you to come back
+        attackTimer = setTimeout(finish, 300);
+        return;
+      }
+      tickClock();
+      attackShown = null;
+      drawBoard();
+      goAhead();
+      const waiting = heldMessages;
+      heldMessages = [];
+      waiting.forEach(receive);
+    };
+    attackTimer = setTimeout(finish, seconds * 1000);
+  }
+
+  function cancelAttack() {
+    clearTimeout(attackTimer);
+    attackShown = null;
+    heldMessages = [];
+  }
+
+  // Like "The computer's knight attacks your bishop!"
+  function attackText() {
+    const nameAt = sq => pieceNames[position[sq.row][sq.col].toLowerCase()];
+    const attacker = nameAt(attackShown.from), target = nameAt(attackShown.target);
+    const text = isOpponentTurn()
+      ? (online ? "Your opponent's " : "The computer's ") + attacker + " attacks your " + target + "!"
+      : "Your " + attacker + " attacks the " + target + "!";
+    return text + (attackShown.isBattle ? " Battle!" : "");
+  }
+
+  // An arrow from the attacker to its target. One square is one unit wide.
+  function drawAttackArrow() {
+    const place = sq => myColor === "white" ? { x: sq.col + 0.5, y: sq.row + 0.5 }
+                                            : { x: 7.5 - sq.col, y: 7.5 - sq.row };
+    const start = place(attackShown.from), end = place(attackShown.target);
+    const length = Math.hypot(end.x - start.x, end.y - start.y);
+    const dx = (end.x - start.x) / length, dy = (end.y - start.y) / length;
+    const at = (along, side) => (start.x + dx * along - dy * side).toFixed(3) + "," +
+                                (start.y + dy * along + dx * side).toFixed(3);
+    const tip = length - 0.18, neck = tip - 0.34;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("id", "attack-arrow");
+    svg.setAttribute("viewBox", "0 0 8 8");
+    const arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    arrow.setAttribute("points", [at(0.3, 0.07), at(neck, 0.07), at(neck, 0.22), at(tip, 0),
+                                  at(neck, -0.22), at(neck, -0.07), at(0.3, -0.07)].join(" "));
+    arrow.setAttribute("fill", "#d2452f");
+    arrow.setAttribute("fill-opacity", "0.85");
+    arrow.setAttribute("stroke", "#ffffff");
+    arrow.setAttribute("stroke-width", "0.035");
+    svg.appendChild(arrow);
+    board.appendChild(svg);
   }
 
   function finishMove(from, to, autoQueen) {
@@ -1573,7 +1807,7 @@
         promoteToQueen(to);
       } else {
         promoting = to;
-        if (turn === myColor) showPromotionChoices(); // otherwise your friend is choosing
+        if (turn === myColor) showPromotionChoices(); // otherwise your opponent is choosing
         drawBoard();
         return;
       }
@@ -1639,6 +1873,7 @@
 
     document.getElementById("game").classList.add("hidden");
     document.getElementById("duel").classList.remove("hidden");
+    startLesson();
     runArena();
   }
 
@@ -1682,7 +1917,8 @@
   const BOUNCES = 1;         // how many times a shot can ricochet
   const LEAP_SPEED = 650;
   const FIGHT_LENGTH = 45;   // seconds before the healthier piece wins
-  const INTRO = 2.2;         // seconds of "who attacks who" animation
+  const INTRO = 2.2;         // seconds of opening animation
+  const UNDERDOG_INTRO = 3;  // lopsided fights get a longer one
   const KNOCKOUT_TIME = 1.2; // how long the final blow lasts
   const SLOW_MOTION = 0.25;  // and how fast things move during it
   const COUNTDOWN = 3;       // the board grows during this
@@ -1701,14 +1937,23 @@
 
   // health, speed, damage per hit, seconds between attacks (wait), how far attacks
   // reach (range), and seconds between special moves (specialWait)
+  // More valuable pieces have more health, so they usually win.
   const pieceStats = {
-    p: { health: 110, speed: 240, damage: 17, wait: 0.55, range: 200,  weapon: "spear",  specialWait: 0 },
-    n: { health: 95,  speed: 200, damage: 9,  wait: 0.22, range: 700,  weapon: "bullet", specialWait: 6 },
-    b: { health: 128, speed: 185, damage: 22, wait: 0.95, range: 1000, weapon: "fire",   specialWait: 8 },
-    r: { health: 130, speed: 160, damage: 19, wait: 0.85, range: 1100, weapon: "cannon", specialWait: 8 },
-    q: { health: 105, speed: 215, damage: 14, wait: 0.7,  range: 1000, weapon: "dagger", specialWait: 6 },
-    k: { health: 95,  speed: 205, damage: 18, wait: 0.7,  range: 140,  weapon: null,     specialWait: 11 }
+    p: { health: 75,  speed: 240, damage: 17, wait: 0.55, range: 200,  weapon: "spear",  specialWait: 0 },
+    n: { health: 100, speed: 200, damage: 9,  wait: 0.22, range: 700,  weapon: "bullet", specialWait: 6 },
+    b: { health: 125, speed: 185, damage: 22, wait: 0.95, range: 1000, weapon: "fire",   specialWait: 8 },
+    r: { health: 185, speed: 160, damage: 22, wait: 0.85, range: 1100, weapon: "cannon", specialWait: 8 },
+    q: { health: 215, speed: 215, damage: 15, wait: 0.7,  range: 1000, weapon: "dagger", specialWait: 6 },
+    k: { health: 105, speed: 205, damage: 18, wait: 0.7,  range: 140,  weapon: null,     specialWait: 11 }
   };
+
+  // When one piece is worth a lot more, the weaker one wins by staying alive
+  const fightValues = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 4 };
+  const UNDERDOG_SHARE = 0.4;   // an underdog is worth at most this much of its enemy
+  const UNDERDOG_GAP = 3;       // and at least this many points less
+  const SURVIVE_TIME = 25;      // how many seconds it has to last
+  const LESSON_TIME = 3;        // seconds before you can skip a rule you haven't seen before
+  const HUNTER_SPEED = 1.1;     // the stronger piece runs this much faster than the underdog
 
   // Skill moves that every class has
   const ROLL_SPEED = 520;
@@ -1746,7 +1991,7 @@
     n: { name: "Gunman",   special: "Trick Leap",
          help: "Tap Space: revolver. Hold: fire every bullet at once. E: leap in an L and land shooting." },
     b: { name: "Fire Mage", special: "Flame Trail",
-         help: "Tap Space: fireballs. Hold: one giant fireball. E: leave burning ground behind you." },
+         help: "Tap Space: fireballs. Hold: giant fireball that breaks cover. E: leave burning ground behind you." },
     r: { name: "Tank",     special: "Fortress",
          help: "Tap Space: cannonballs. Hold: wrecking ball that smashes cover. E: block most damage." },
     q: { name: "Assassin", special: "Shadow Dash",
@@ -1788,10 +2033,17 @@
         walls.push({ id: row * 8 + col, letter: position[row][col], x: center.x, y: center.y });
       }
     }
-    return { fighters: attackerIndex === 0 ? [attacker, defender] : [defender, attacker],
+    // Which fighter is the underdog: 0, 1, or null if they're about even
+    const gap = fightValues[attacker.type] - fightValues[defender.type];
+    const values = [fightValues[attacker.type], fightValues[defender.type]];
+    const isLopsided = Math.abs(gap) >= UNDERDOG_GAP && Math.min(...values) <= Math.max(...values) * UNDERDOG_SHARE;
+    const underdog = !isLopsided ? null : (gap < 0 ? attackerIndex : 1 - attackerIndex);
+
+    return { underdog: underdog, fighters: attackerIndex === 0 ? [attacker, defender] : [defender, attacker],
              attackerIndex: attackerIndex, walls: walls, bolts: [], waves: [], fires: [], guards: [],
              events: [], eventCount: 0, knockout: 0, broken: [],
-             time: -(INTRO + COUNTDOWN), winner: null };
+             intro: underdog === null ? INTRO : UNDERDOG_INTRO,
+             time: -((underdog === null ? INTRO : UNDERDOG_INTRO) + COUNTDOWN), winner: null };
   }
 
   // Keep a fighter on the board, and push them out of any piece they bump into
@@ -1990,8 +2242,9 @@
       }
       me.ammo = 0;
       me.reload = RELOAD_TIME;
-    } else if (me.type === "b") {   // one giant fireball
-      shoot(fight, index, gunDirection(me, enemy), { power: 1.7, grow: 2, blast: 120 });
+    // Only these two heavy shots can break the pieces used as cover
+    } else if (me.type === "b") {   // a giant fireball that destroys the piece it hits
+      shoot(fight, index, gunDirection(me, enemy), { power: 1.7, grow: 2, blast: 120, smash: 1 });
     } else if (me.type === "r") {   // a wrecking ball that destroys two pieces of cover
       shoot(fight, index, gunDirection(me, enemy), { power: 1.7, grow: 1.7, smash: 2 });
     } else if (me.type === "q") {   // two volleys, one behind the other
@@ -2102,6 +2355,10 @@
     fight.waves = fight.waves.filter(wave => (wave.age += dt) < 0.3);
 
     const [white, black] = fight.fighters;
+    if (fight.underdog !== null && fight.time >= SURVIVE_TIME && white.health > 0 && black.health > 0) {
+      fight.winner = fight.underdog; // they made it!
+      return;
+    }
     if (white.health <= 0 || black.health <= 0 || fight.time >= FIGHT_LENGTH) {
       const difference = white.health / white.maxHealth - black.health / black.maxHealth;
       // If it's exactly even, the defender holds on
@@ -2147,6 +2404,9 @@
     const length = Math.max(1, Math.hypot(input.x, input.y)); // diagonals aren't faster
     let speed = pieceStats[me.type].speed;
     if (me.power > 0) speed *= POWER_SPEED;
+    if (fight.underdog === 1 - index) {
+      speed = Math.max(speed, pieceStats[fight.fighters[1 - index].type].speed * HUNTER_SPEED);
+    }
     if (me.charge > 0.25) speed *= CHARGE_SLOW;
     if (me.fortress > 0) speed = 0;
     Object.assign(me, settle(fight, {
@@ -2230,7 +2490,8 @@
       return false;
     }
 
-    // A wrecking ball goes straight through cover, and leaves a gap
+    // Heavy charged shots destroy cover. A wrecking ball keeps going, and a giant
+    // fireball explodes right there.
     if (bolt.smash > 0) {
       const wall = fight.walls.find(w => Math.hypot(w.x - bolt.x, w.y - bolt.y) < WALL_SIZE + bolt.size);
       if (wall) {
@@ -2238,6 +2499,7 @@
         fight.broken.push(wall.id);
         bolt.smash--;
         addEvent(fight, "smash", wall.x, wall.y);
+        if (bolt.kind === "fire") bolt.life = 0;
       }
     }
 
@@ -2370,7 +2632,10 @@
         const length = Math.hypot(x, y) || 1;
         const spot = settle(fight, { x: me.x + x / length * stats.speed * 0.3,
                                      y: me.y + y / length * stats.speed * 0.3 });
-        let score = Math.random() * 0.8 - Math.hypot(goal.x - spot.x, goal.y - spot.y) / 40;
+        const isUnderdog = fight.underdog === index;
+        let score = Math.random() * 0.8 - Math.hypot(goal.x - spot.x, goal.y - spot.y) / (isUnderdog ? 90 : 40);
+        // An underdog would rather keep its distance
+        if (isUnderdog) score += Math.min(350, Math.hypot(enemy.x - spot.x, enemy.y - spot.y)) / 60;
         const miss = missDistance(fight, { type: me.type, forward: me.forward, x: spot.x, y: spot.y }, enemy);
         if (miss < 30) score += 1.5 - miss / 40;
 
@@ -2418,6 +2683,60 @@
 
   function isFighting() {
     return duel !== null && duel.youWon === null;
+  }
+
+  // ----- Explaining the underdog rule -----
+  // The first time you're the underdog, and the first time you're chasing one,
+  // the opening stops so you can read it. Your browser remembers what you've seen.
+
+  function seenLessons() {
+    try {
+      return JSON.parse(localStorage.getItem("chess-lessons")) || {};
+    } catch (error) {
+      return seenThisVisit;
+    }
+  }
+  const seenThisVisit = {}; // used if the browser won't save
+
+  function lessonName(fight) {
+    if (fight.underdog === null) return null;
+    return fight.underdog === (myColor === "white" ? 0 : 1) ? "underdog" : "hunter";
+  }
+
+  function startLesson() {
+    const name = lessonName(duel.fight);
+    duel.reading = name !== null && !seenLessons()[name];
+    duel.readFor = 0;
+    document.getElementById("duel").classList.toggle("reading", duel.reading);
+    document.getElementById("lesson-continue").classList.toggle("hidden", !duel.reading);
+    document.getElementById("lesson-continue").classList.add("waiting");
+    if (duel.reading) send({ type: "lesson", reading: true });
+    updateVolume();
+  }
+
+  function finishLesson() {
+    if (!duel || !duel.reading) return;
+    const seen = seenLessons();
+    seen[lessonName(duel.fight)] = true;
+    Object.assign(seenThisVisit, seen);
+    try {
+      localStorage.setItem("chess-lessons", JSON.stringify(seen));
+    } catch (error) { /* it will be explained again next time */ }
+    duel.reading = false;
+    document.getElementById("duel").classList.remove("reading");
+    document.getElementById("lesson-continue").classList.add("hidden");
+    send({ type: "lesson", reading: false });
+    updateVolume();
+  }
+
+  function isReading() {
+    return duel !== null && duel.reading === true && duel.youWon === null;
+  }
+
+  // The opening stops here, just before the countdown
+  const LESSON_POINT = -(COUNTDOWN + 0.3);
+  function isAtLesson(fight) {
+    return fight.time >= LESSON_POINT && fight.time < -COUNTDOWN;
   }
 
   // Which way you're pressing, as { x, y }
@@ -2503,20 +2822,23 @@
     pen.restore();
   }
 
-  // Faint marks that show where your own attack would go right now
-  function drawAim(fight, myIndex, toX, toY, zoom) {
-    const me = fight.fighters[myIndex];
+  // Lines that show where an attack would go: faint gold for yours, and red as a
+  // warning when your enemy is charging a heavy attack
+  function drawAttackLines(fight, index, toX, toY, zoom, warning) {
+    const me = fight.fighters[index];
     if (me.leap) return;
-    pen.strokeStyle = "rgba(240, 194, 75, 0.55)";
-    pen.lineWidth = 4;
+    // Warnings get brighter and thicker as the attack gets closer
+    const full = Math.min(1, me.charge / CHARGE_TIME);
+    pen.strokeStyle = warning ? "rgba(255, 60, 40, " + (0.25 + 0.6 * full) + ")" : "rgba(240, 194, 75, 0.55)";
+    pen.lineWidth = warning ? 4 + 7 * full : 4;
     pen.beginPath();
-    const enemy = fight.fighters[1 - myIndex];
-    if (me.type === "n" && specialReady(me)) { // where Trick Leap would land
+    const enemy = fight.fighters[1 - index];
+    if (me.type === "n" && specialReady(me) && !warning) { // where Trick Leap would land
       const landing = knightLanding(me, enemy, currentDirection());
       pen.arc(toX(landing.x), toY(landing.y), 18, 0, Math.PI * 2);
     }
     if (me.type === "k") {
-      pen.arc(toX(me.x), toY(me.y), pieceStats.k.range * zoom, 0, Math.PI * 2);
+      pen.arc(toX(me.x), toY(me.y), pieceStats.k.range * (warning ? 1.5 : 1) * zoom, 0, Math.PI * 2);
     } else {
       const size = weapons[pieceStats[me.type].weapon].size;
       // The gunman fires one bullet, and everyone else fires in every direction
@@ -2524,7 +2846,7 @@
       const isSingle = me.type === "n" || (me.charge > 0.25 && (me.type === "b" || me.type === "r"));
       const lines = isSingle ? [gunDirection(me, enemy)] : shotDirections(me);
       for (const [dx, dy] of lines) {
-        const range = pieceStats[me.type].range;
+        const range = pieceStats[me.type].range * (warning && me.type === "p" ? 1.7 : 1);
         const start = 26 / zoom; // begin outside your own ring
         const length = Math.max(start, shotLength(fight, me, dx, dy, range, size));
         pen.moveTo(toX(me.x + dx * start), toY(me.y + dy * start));
@@ -2755,8 +3077,8 @@
       }
       return;
     }
-    if (kind === "ready" && index !== myIndex) return; // only you hear your own charge
-    playSound(kind, loud);
+    // Your own charge sounds different from a warning about your enemy's
+    playSound(kind === "ready" && index !== myIndex ? "warning" : kind, loud);
     if (kind === "bank") {
       effects.list.push({ x: x, y: y, rise: 26, text: "BANK SHOT!", color: index === myIndex ? "#ff8a73" : "#ffffff",
                           size: 19, age: 0, life: 1.1 });
@@ -2779,10 +3101,12 @@
       showEvent(fight, event);
     }
 
-    // The crash in the opening animation, then 3, 2, 1, go
+    // The opening animation's sounds, then 3, 2, 1, go
     const passed = moment => effects.lastTime < moment && fight.time >= moment;
     if (effects.lastTime > -99) {
-      if (passed(-COUNTDOWN - INTRO + 1.25)) playSound("clash");
+      for (const [moment, sound] of introSounds[introKind(fight)]) {
+        if (passed(moment - COUNTDOWN - fight.intro)) playSound(sound);
+      }
       for (const moment of [-3, -2, -1]) if (passed(moment)) playSound("count");
       if (passed(0)) playSound("go");
     }
@@ -2822,73 +3146,238 @@
     pen.globalAlpha = 1;
   }
 
-  // The opening animation: the attacker slides in, charges, and hits the defender
+  // ----- Opening animations -----
+  // Balanced fights show the two pieces clashing. In lopsided fights, each player
+  // sees their own version: the underdog is told to run, and the other to hunt.
+
+  function introKind(fight) {
+    if (fight.underdog === null) return "balanced";
+    return lessonName(fight); // "underdog" or "hunter"
+  }
+
+  // Which sounds play, and how many seconds in
+  const introSounds = {
+    balanced: [[0.05, "dash"], [1.05, "roll"], [1.25, "clash"]],
+    // A heart beating faster and faster while something huge gets closer
+    underdog: [[0.15, "heartbeat"], [0.5, "stomp"], [0.75, "heartbeat"], [1.0, "stomp"], [1.2, "heartbeat"],
+               [1.5, "stomp"], [1.56, "heartbeat"], [1.7, "runAway"], [1.86, "heartbeat"], [2.1, "heartbeat"],
+               [2.32, "heartbeat"], [2.52, "heartbeat"]],
+    // War drums, then locking on to the target
+    hunter: [[0.1, "drum"], [0.5, "drum"], [0.7, "drum"], [0.9, "lockOn"], [1.0, "drum"], [1.15, "lockOn"],
+             [1.35, "lockOn"], [1.5, "drum"], [1.55, "horn"], [1.75, "drum"], [2.0, "drum"], [2.2, "drum"], [2.4, "drum"]]
+  };
+
+  const clamp01 = value => Math.max(0, Math.min(1, value));
+  const easeInOut = value => value * value * (3 - 2 * value);
+  // Pops past full size and settles back, like a stamp
+  const popIn = value => value <= 0 ? 0 : value >= 1 ? 1 : 1 + 2.7 * Math.pow(value - 1, 3) + 1.7 * Math.pow(value - 1, 2);
+
   function drawIntro(fight) {
+    const kind = introKind(fight);
+    // Some people turn animations off, so they get a still picture
+    const t = lessMotion.matches ? fight.intro - 0.6 : fight.time + COUNTDOWN + fight.intro;
+    const between = (start, end) => clamp01((t - start) / (end - start));
+
+    pen.save();
+    if (kind === "balanced") drawClashIntro(fight, t, between);
+    else if (kind === "underdog") drawRunIntro(fight, t, between);
+    else drawHuntIntro(fight, t, between);
+    pen.restore();
+
+    // Who is attacking what, at the top of every opening
     const myIndex = myColor === "white" ? 0 : 1;
-    const still = lessMotion.matches; // some people turn animations off
-    const t = still ? 0.9 : fight.time + COUNTDOWN + INTRO; // seconds since it began
-    const between = (start, end) => Math.max(0, Math.min(1, (t - start) / (end - start)));
-    const smooth = value => value * value * (3 - 2 * value);
+    const theirs = online ? "your opponent's " : "the computer's ";
+    const nameOf = index => (index === myIndex ? "your " : theirs) + pieceNames[fight.fighters[index].type];
+    const line = nameOf(fight.attackerIndex) + " attacks " + nameOf(1 - fight.attackerIndex);
+    pen.globalAlpha = between(0.1, 0.35);
+    writeCentered(line[0].toUpperCase() + line.slice(1), 34, 18, "#ffffff");
+    pen.globalAlpha = 1;
+  }
 
-    pen.fillStyle = "#26302b";
-    pen.fillRect(0, 0, VIEW, VIEW);
+  function writeCentered(text, y, size, color, x = VIEW / 2) {
+    pen.font = "bold " + size + "px Arial, sans-serif";
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    pen.fillStyle = color;
+    pen.fillText(text, x, y);
+  }
 
-    const slideIn = 1 - smooth(between(0, 0.45));
-    const charge = between(1.05, 1.25) - smooth(between(1.35, 1.7)); // forward, then back
+  // A big piece in its costume. lean tilts it, in radians
+  function drawActor(fight, index, x, y, size, facing, lean = 0) {
+    pen.save();
+    pen.translate(x, y);
+    pen.rotate(lean);
+    drawPiece(fight.fighters[index].type, index === 0, 0, 0, size, size / 22);
+    drawGear(fight.fighters[index].type, 0, 0, size, facing);
+    pen.restore();
+  }
+
+  function fillBackground(inner, outer) {
+    const glow = pen.createRadialGradient(VIEW / 2, 200, 30, VIEW / 2, 200, 380);
+    glow.addColorStop(0, inner);
+    glow.addColorStop(1, outer);
+    pen.fillStyle = glow;
+    pen.fillRect(-20, -20, VIEW + 40, VIEW + 40);
+  }
+
+  function shakeScreen(amount) {
+    if (lessMotion.matches || amount <= 0) return;
+    pen.translate((Math.random() - 0.5) * amount, (Math.random() - 0.5) * amount);
+  }
+
+  // The class name, and the rule for lopsided fights
+  function drawIntroNames(fight, alpha, leftIndex, y) {
+    const myIndex = myColor === "white" ? 0 : 1;
+    pen.globalAlpha = alpha;
+    [leftIndex, 1 - leftIndex].forEach((index, side) => {
+      writeCentered(classes[fight.fighters[index].type].name.toUpperCase(), y, 23,
+                    index === myIndex ? "#f0c24b" : "#ff8a73", side === 0 ? 125 : 355);
+    });
+    pen.globalAlpha = 1;
+  }
+
+  function drawIntroRule(rule, tip, color, alpha) {
+    pen.globalAlpha = alpha;
+    writeCentered(rule, 418, 19, "#ffffff");
+    if (isReading()) writeCentered(tip, 446, 16, color);
+    else if (opponentReading) writeCentered("Waiting for your opponent to read this...", 446, 16, color);
+    pen.globalAlpha = 1;
+  }
+
+  // Balanced: both pieces charge at the same time and crash together in the middle
+  function drawClashIntro(fight, t, between) {
     const sinceHit = t - 1.25;
-    const isHit = sinceHit > 0 && sinceHit < 0.45;
-    const shake = isHit ? Math.sin(sinceHit * 70) * 12 * (1 - sinceHit / 0.45) : 0;
+    const isHit = sinceHit > 0 && sinceHit < 0.5;
+    fillBackground("#3d4c45", "#1d2622");
+    shakeScreen(isHit ? 22 * (1 - sinceHit / 0.5) : 0);
 
-    // A burst of lines where they collide
+    const arrive = 1 - easeInOut(between(0, 0.45));
+    const charge = between(1.05, 1.25) - 0.75 * easeInOut(between(1.3, 1.65));
+    const windUp = between(0.75, 1.0) * (1 - between(1.05, 1.15)); // lean back before charging
+
     if (isHit) {
-      pen.strokeStyle = "#f0c24b";
+      pen.strokeStyle = "#ffe27a";
       pen.lineWidth = 6;
-      pen.globalAlpha = 1 - sinceHit / 0.45;
-      for (let i = 0; i < 12; i++) {
-        const angle = i / 12 * Math.PI * 2;
-        const inner = 40 + sinceHit * 160, outer = inner + 34;
+      pen.globalAlpha = 1 - sinceHit / 0.5;
+      for (let i = 0; i < 16; i++) {
+        const angle = i / 16 * Math.PI * 2;
+        const inner = 30 + sinceHit * 220, outer = inner + 40;
         pen.beginPath();
-        pen.moveTo(300 + Math.cos(angle) * inner, 215 + Math.sin(angle) * inner);
-        pen.lineTo(300 + Math.cos(angle) * outer, 215 + Math.sin(angle) * outer);
+        pen.moveTo(VIEW / 2 + Math.cos(angle) * inner, 210 + Math.sin(angle) * inner);
+        pen.lineTo(VIEW / 2 + Math.cos(angle) * outer, 210 + Math.sin(angle) * outer);
         pen.stroke();
       }
       pen.globalAlpha = 1;
     }
-
-    const drawSide = (index, x, y) => {
-      const fighter = fight.fighters[index];
-      pen.textAlign = "center";
-      pen.textBaseline = "middle";
-      pen.lineJoin = "round";
-      pen.font = "130px " + pieceFont;
-      pen.lineWidth = 6;
-      pen.strokeStyle = index === 0 ? "#141a17" : "#ecead8";
-      pen.strokeText(symbols[fighter.type] + "\uFE0E", x, y);
-      pen.fillStyle = index === 0 ? "#ffffff" : "#1b1b1b";
-      pen.fillText(symbols[fighter.type] + "\uFE0E", x, y);
-      drawGear(fighter.type, x, y, 130, index === fight.attackerIndex ? 0 : Math.PI);
-    };
-    const attackerIndex = fight.attackerIndex;
-    const defenderIndex = 1 - attackerIndex;
-    drawSide(defenderIndex, 355 + slideIn * 260 + shake, 215);
-    drawSide(attackerIndex, 125 - slideIn * 260 + charge * 120, 215);
-
-    // The names underneath, colored by whose piece it is
-    const writeName = (index, x) => {
-      pen.fillStyle = index === myIndex ? "#f0c24b" : "#ff6a4d";
-      pen.font = "bold 24px Arial, sans-serif";
-      pen.fillText(classes[fight.fighters[index].type].name.toUpperCase(), x, 325);
-      pen.font = "16px Arial, sans-serif";
-      pen.fillText((index === myIndex ? "Your " : (online ? "Opponent's " : "Computer's ")) +
-                   pieceNames[fight.fighters[index].type], x, 352);
-    };
-    pen.globalAlpha = between(0.35, 0.6);
-    writeName(attackerIndex, 125);
-    writeName(defenderIndex, 355);
-    pen.fillStyle = "#ecead8";
-    pen.font = "bold 20px Arial, sans-serif";
-    pen.fillText("attacks", VIEW / 2, 290);
+    const left = fight.attackerIndex;
+    drawActor(fight, 1 - left, 365 + arrive * 260 - charge * 80 + windUp * 22, 210, 130, Math.PI, windUp * 0.18);
+    drawActor(fight, left, 115 - arrive * 260 + charge * 80 - windUp * 22, 210, 130, 0, -windUp * 0.18);
+    drawIntroNames(fight, between(0.35, 0.6), left, 335);
+    pen.globalAlpha = between(1.25, 1.35);
+    writeCentered("VS", 335, 30, "#ffffff");
     pen.globalAlpha = 1;
+  }
+
+  // Underdog: cold colors. A huge enemy stomps closer, and your piece bolts
+  function drawRunIntro(fight, t, between) {
+    const myIndex = myColor === "white" ? 0 : 1;
+    const stomps = [0.5, 1.0, 1.5];
+    const sinceStomp = Math.min(...stomps.map(s => t >= s ? t - s : 9));
+    fillBackground("#14616b", "#04181d");
+    shakeScreen(sinceStomp < 0.25 ? 16 * (1 - sinceStomp / 0.25) : 0);
+
+    // Each stomp brings it closer and makes it bigger
+    const steps = stomps.reduce((sum, s) => sum + easeInOut(between(s - 0.14, s)), 0);
+    const hop = stomps.reduce((sum, s) => sum + Math.sin(between(s - 0.28, s) * Math.PI), 0) * 26;
+    pen.fillStyle = "rgba(0, 0, 0, 0.45)"; // its shadow falls over you
+    pen.beginPath();
+    pen.ellipse(385 - steps * 28, 322, 90 + steps * 42, 20, 0, 0, Math.PI * 2);
+    pen.fill();
+    drawActor(fight, 1 - myIndex, 430 - steps * 28, 215 - hop, 170 + steps * 34, Math.PI, -0.06 * steps);
+
+    // Your piece trembles, then runs for it
+    const run = easeInOut(between(1.65, 2.05));
+    const isRunning = t > 1.65;
+    const tremble = isRunning || lessMotion.matches ? 0 : Math.sin(t * 70) * 2.5;
+    const bounce = isRunning ? Math.abs(Math.sin(t * 17)) * 12 : 0;
+    const x = 200 - run * 112;
+    if (isRunning) {
+      pen.strokeStyle = "#8ff3f7";
+      pen.lineCap = "round";
+      for (let i = 0; i < 6; i++) { // speed lines behind it
+        const flow = (t * 3 + i * 0.37) % 1;
+        pen.globalAlpha = 0.9 * (1 - flow);
+        pen.lineWidth = 4;
+        pen.beginPath();
+        pen.moveTo(x + 48 + flow * 90, 262 + i * 12);
+        pen.lineTo(x + 84 + flow * 120, 262 + i * 12);
+        pen.stroke();
+      }
+      pen.globalAlpha = 1;
+    }
+    drawActor(fight, myIndex, x + tremble, 290 - bounce, 78, isRunning ? Math.PI : 0, isRunning ? -0.24 : 0);
+
+    const pop = popIn(between(1.65, 1.95));
+    if (pop > 0) {
+      pen.save();
+      pen.translate(VIEW / 2, 374);
+      pen.scale(pop, pop);
+      writeCentered("RUN!", 0, 58, "#8ff3f7", 0);
+      pen.restore();
+    }
+    drawIntroRule("You're the underdog! Survive " + SURVIVE_TIME + " seconds to win.",
+                  "You don't need to knock them out. Dodge, hide and run!", "#8ff3f7", between(0.3, 0.6));
+  }
+
+  // Hunter: hot colors. Your piece looms large, and a target locks on to the prey
+  function drawHuntIntro(fight, t, between) {
+    const myIndex = myColor === "white" ? 0 : 1;
+    const locked = t > 1.35;
+    fillBackground("#a3301a", "#260705");
+    shakeScreen(t > 1.5 && t < 1.8 ? 14 * (1 - (t - 1.5) / 0.3) : 0);
+
+    const arrive = 1 - easeInOut(between(0, 0.4));
+    const lunge = easeInOut(between(1.5, 1.7));
+    const beat = Math.abs(Math.sin(t * Math.PI * 2.5)) * 6; // moves with the drums
+    drawActor(fight, myIndex, 130 - arrive * 260 + lunge * 46, 205 - beat, 200 + lunge * 26, 0, 0.1 * lunge);
+
+    // The prey has nowhere to go
+    const tremble = lessMotion.matches ? 0 : Math.sin(t * 75) * 3;
+    const preyX = 385, preyY = 250;
+    drawActor(fight, 1 - myIndex, preyX + tremble, preyY, 78, Math.PI);
+
+    // The target closes in, then snaps shut
+    const close = easeInOut(between(0.55, 1.35));
+    const radius = 170 - close * 112;
+    pen.globalAlpha = between(0.5, 0.7);
+    pen.strokeStyle = locked ? "#ffe27a" : "#ffffff";
+    pen.lineWidth = locked ? 7 : 4;
+    pen.save();
+    pen.translate(preyX, preyY);
+    pen.rotate((1 - close) * 2.4);
+    pen.beginPath();
+    pen.arc(0, 0, radius, 0, Math.PI * 2);
+    pen.stroke();
+    for (let i = 0; i < 4; i++) {
+      pen.rotate(Math.PI / 2);
+      pen.beginPath();
+      pen.moveTo(radius - 16, 0);
+      pen.lineTo(radius + 18, 0);
+      pen.stroke();
+    }
+    pen.restore();
+    pen.globalAlpha = 1;
+
+    const pop = popIn(between(1.5, 1.8));
+    if (pop > 0) {
+      pen.save();
+      pen.translate(VIEW / 2, 374);
+      pen.scale(pop, pop);
+      writeCentered("HUNT!", 0, 58, "#ffe27a", 0);
+      pen.restore();
+    }
+    drawIntroRule("Win within " + SURVIVE_TIME + " seconds, or they escape!",
+                  "Knock them out in time. You run a little faster.", "#ffe27a", between(0.3, 0.6));
   }
 
   function drawFight(fight) {
@@ -2937,7 +3426,10 @@
                 80 * zoom, 4 * zoom); // they grow with the board, but the fighters don't
     }
     pen.globalAlpha = 1;
-    drawAim(fight, myIndex, toX, toY, zoom);
+    if (fight.fighters[1 - myIndex].charge > 0.15) {
+      drawAttackLines(fight, 1 - myIndex, toX, toY, zoom, true);
+    }
+    drawAttackLines(fight, myIndex, toX, toY, zoom, false);
 
     // Burning ground
     for (const fire of fight.fires) {
@@ -3024,9 +3516,10 @@
       // Health bar, and a thin line under it that fills up as the next attack gets ready
       const top = y < 60 ? y + 32 : y - 48;
       pen.fillStyle = "#141a17";
-      pen.fillRect(x - 27, top, 54, 10);
+      const barWidth = 26 + fighter.maxHealth * 0.24; // tougher pieces have longer bars
+      pen.fillRect(x - barWidth / 2 - 2, top, barWidth + 4, 10);
       pen.fillStyle = teamColor(index);
-      pen.fillRect(x - 25, top + 2, 50 * fighter.health / fighter.maxHealth, 6);
+      pen.fillRect(x - barWidth / 2, top + 2, barWidth * fighter.health / fighter.maxHealth, 6);
       if (index === myIndex) {
         pen.fillStyle = "#ffffff";
         pen.fillRect(x - 25, top + 11, 50 * (1 - Math.min(1, fighter.wait / pieceStats[fighter.type].wait)), 2);
@@ -3054,17 +3547,24 @@
     pen.textBaseline = "middle";
     if (fight.knockout > 0) write("K.O.!", 84, 120);
     if (fight.time < 0) write(String(Math.ceil(-fight.time)), 90, clearest);
-    else write(String(Math.max(0, Math.ceil(FIGHT_LENGTH - fight.time))), 20, 18);
+    else if (fight.underdog === null) write(String(Math.max(0, Math.ceil(FIGHT_LENGTH - fight.time))), 20, 18);
+    else {
+      pen.fillStyle = fight.underdog === myIndex ? "#8ff3f7" : "#ffb08a"; // the same colors as the opening
+      write((fight.underdog === myIndex ? "Survive: " : "They escape in: ") +
+            Math.max(0, Math.ceil(SURVIVE_TIME - fight.time)), 20, 18);
+    }
   }
 
   // ----- Running the fight -----
   // Online, the player who created the game works out the whole fight. The other
   // player sends their controls and gets back pictures of what is happening.
 
-  let friendInput = { x: 0, y: 0, fire: false };
-  let friendTapped = false;
-  let friendSpecial = false;
-  let friendRoll = false;
+  let opponentInput = { x: 0, y: 0, fire: false };
+  let opponentTapped = false;
+  let opponentSpecial = false;
+  let opponentRoll = false;
+  let opponentReading = false; // your opponent is reading a rule, so the fight waits
+  let opponentReadFor = 0;
 
   function runArena() {
     const thisDuel = duel;
@@ -3077,10 +3577,12 @@
     let otherInput = { x: 0, y: 0, fire: false };
     clearInput();
     resetEffects();
-    friendInput = { x: 0, y: 0, fire: false };
-    friendTapped = false;
-    friendSpecial = false;
-    friendRoll = false;
+    opponentInput = { x: 0, y: 0, fire: false };
+    opponentTapped = false;
+    opponentSpecial = false;
+    opponentRoll = false;
+    opponentReading = false;
+    opponentReadFor = 0;
 
     function frame(now) {
       if (duel !== thisDuel || duel.youWon !== null) return; // this fight is over
@@ -3088,16 +3590,26 @@
       previous = now;
       untilSend -= dt;
 
+      // You can continue once the rule has been on screen long enough
+      if (duel.reading && isAtLesson(fight)) {
+        duel.readFor += dt;
+        if (duel.readFor >= LESSON_TIME) document.getElementById("lesson-continue").classList.remove("waiting");
+      }
+      // Don't wait forever for an opponent who walked away
+      if (opponentReading && isAtLesson(fight)) opponentReadFor += dt;
+      const isPaused = isAtLesson(fight) && (duel.reading || (opponentReading && opponentReadFor < 30));
+
       if (inCharge) {
         unused += dt;
+        if (isPaused) unused = 0;
         while (unused >= STEP && fight.winner === null) {
           unused -= STEP;
           if (online) {
-            otherInput = { x: friendInput.x, y: friendInput.y, fire: friendInput.fire || friendTapped,
-                           special: friendSpecial, roll: friendRoll };
-            friendTapped = false;
-            friendSpecial = false;
-            friendRoll = false;
+            otherInput = { x: opponentInput.x, y: opponentInput.y, fire: opponentInput.fire || opponentTapped,
+                           special: opponentSpecial, roll: opponentRoll };
+            opponentTapped = false;
+            opponentSpecial = false;
+            opponentRoll = false;
           } else {
             untilDecision -= STEP;
             if (untilDecision <= 0) {
@@ -3118,7 +3630,7 @@
                                          time: fight.time } });
         }
       } else {
-        if (fight.time < 0) fight.time = Math.min(0, fight.time + dt); // keeps the intro smooth
+        if (fight.time < 0 && !isPaused) fight.time = Math.min(0, fight.time + dt); // keeps the intro smooth
         // Glide toward the latest picture so movement looks smooth
         for (const fighter of fight.fighters) {
           if (fighter.nextX === undefined) continue;
@@ -3159,6 +3671,11 @@
     } else {
       ending = duel.youWon ? "You win! Your piece is safe." : "You lose! Your piece is captured.";
     }
+    const fight = duel.fight;
+    if (fight.underdog === winner && fight.fighters[1 - winner].health > 0) { // nobody was knocked out
+      if (duel.youWon) ending = "You survived! " + (duel.youAttack ? "The piece is captured." : "Your piece is safe.");
+      else ending = "They survived! " + (duel.youAttack ? "The capture fails and your turn is over." : "Your piece is captured.");
+    }
     document.getElementById("duel-message").textContent = ending;
     document.getElementById("attack-button").classList.add("hidden");
     document.getElementById("special-button").classList.add("hidden");
@@ -3166,17 +3683,21 @@
     document.getElementById("duel-continue").classList.remove("hidden");
   }
 
-  // Handle a message about the fight from your friend
+  // Handle a message about the fight from your opponent
   function receiveFight(message) {
     if (!isFighting()) return;
+    if (message.type === "lesson") {
+      opponentReading = message.reading === true;
+      return;
+    }
     const number = value => Number.isFinite(value) ? value : 0;
 
     if (message.type === "input" && online.host && message.input) {
       const limit = value => Math.max(-1, Math.min(1, number(value)));
-      friendInput = { x: limit(message.input.x), y: limit(message.input.y), fire: message.input.fire === true };
-      if (friendInput.fire) friendTapped = true;
-      if (message.input.special === true) friendSpecial = true;
-      if (message.input.roll === true) friendRoll = true;
+      opponentInput = { x: limit(message.input.x), y: limit(message.input.y), fire: message.input.fire === true };
+      if (opponentInput.fire) opponentTapped = true;
+      if (message.input.special === true) opponentSpecial = true;
+      if (message.input.roll === true) opponentRoll = true;
     } else if (message.type === "fight" && !online.host && message.fight) {
       const picture = message.fight;
       const fight = duel.fight;
@@ -3217,6 +3738,7 @@
 
   function clickSquare(row, col) {
     if (result) return;    // the game is over
+    if (attackShown) return;  // an attack is being shown
     if (honorPending) return; // waiting for an answer to a challenge
     premove = null;        // any click cancels a waiting premove
     if (isOpponentTurn()) {
@@ -3266,6 +3788,8 @@
       text = result;
     } else if (promoting && turn === myColor) {
       text = player + ": choose a piece";
+    } else if (attackShown) {
+      text = attackText();
     } else if (honorPending) {
       text = isOpponentTurn() ? "Honor duel? Waiting for " + player + "..." : "Honor duel?";
     } else if (isOpponentTurn()) {
@@ -3328,11 +3852,22 @@
         if (!result && (isAvailable(row, col) || colorOf(letter) === myColor)) {
           square.classList.add("can-click");
         }
+        if (attackShown) {
+          const { from, target, isBattle } = attackShown;
+          if (from.row === row && from.col === col) {
+            square.classList.add("attacking", isBattle ? "battle" : "capture");
+            const flip = myColor === "white" ? 1 : -1;
+            square.style.setProperty("--reach-x", "calc(var(--board-size) / 8 * " + (target.col - col) * flip + ")");
+            square.style.setProperty("--reach-y", "calc(var(--board-size) / 8 * " + (target.row - row) * flip + ")");
+          }
+          if (target.row === row && target.col === col) square.classList.add("under-attack");
+        }
         square.addEventListener("click", () => clickSquare(row, col));
 
         board.appendChild(square);
       }
     }
+    if (attackShown) drawAttackArrow();
   }
 
   // ---------- Playing online ----------
@@ -3415,14 +3950,14 @@
 
     openPeer(CODE_PREFIX + code, () => {
       document.getElementById("lobby-code").textContent = code;
-      lobbyMessage("Send this code to a friend. The game starts when they join. " +
-                   rulesText({ battleChance: friendBattleChance, time: chosenTime }) + ".");
+      lobbyMessage("Send this code to your opponent. The game starts when they join. " +
+                   rulesText({ battleChance: opponentBattleChance, time: chosenTime }) + ".");
       peer.on("connection", connection => {
         if (online) return connection.close(); // someone is already playing
         connection.on("open", () => {
           if (online) return connection.close();
           // The creator plays white, and their settings are used for battles
-          const rules = { battleChance: friendBattleChance, time: chosenTime };
+          const rules = { battleChance: opponentBattleChance, time: chosenTime };
           connection.send({ type: "start", rules: rules });
           startOnlineGame(connection, "white", rules);
         });
@@ -3437,7 +3972,7 @@
     openPeer(null, () => {
       const connection = peer.connect(CODE_PREFIX + code, { reliable: true });
       joinTimer = setTimeout(() => {
-        resetLobby("Couldn't reach your friend. One of your networks may be blocking it.");
+        resetLobby("Couldn't reach your opponent. One of your networks may be blocking it.");
       }, 20000);
       connection.on("data", message => {
         if (online || !message || message.type !== "start" || !peer) return;
@@ -3468,7 +4003,7 @@
     document.getElementById("game").classList.remove("hidden");
   }
 
-  // Send a message to your friend. Does nothing when playing the computer.
+  // Send a message to your opponent. Does nothing when playing the computer.
   function send(message) {
     if (online && online.connected) online.connection.send(message);
   }
@@ -3477,11 +4012,15 @@
     return sq && Number.isInteger(sq.row) && Number.isInteger(sq.col) && onBoard(sq.row, sq.col);
   }
 
-  // Handle a message from your friend. Anything that isn't allowed is ignored.
+  // Handle a message from your opponent. Anything that isn't allowed is ignored.
   function receive(message) {
     if (!message) return;
+    if (attackShown) { // finish showing the attack first
+      if (heldMessages.length < 300) heldMessages.push(message);
+      return;
+    }
 
-    if (["input", "fight", "fightOver"].includes(message.type)) {
+    if (["input", "fight", "fightOver", "lesson"].includes(message.type)) {
       receiveFight(message);
       return;
     }
@@ -3511,7 +4050,7 @@
     }
   }
 
-  // Your friend's own clock is the accurate one. It can only have gone down
+  // Your opponent's own clock is the accurate one. It can only have gone down
   // since their turn began.
   function useTheirClock(message) {
     tickClock();
@@ -3530,9 +4069,11 @@
     online.connected = false;
     if (duel) {
       duel = null;
+      updateVolume();
       document.getElementById("duel").classList.add("hidden");
       document.getElementById("game").classList.remove("hidden");
     }
+    cancelAttack();
     promoting = null;
     premove = null;
     honorPending = false;
@@ -3580,24 +4121,25 @@
     setupFrom = from;
     document.getElementById(from).classList.add("hidden");
     document.getElementById("setup").classList.remove("hidden");
-    const withFriend = from === "lobby";
-    document.getElementById("setup-title").textContent = withFriend ? "Game Rules" : "Choose a Time";
-    document.getElementById("setup-start").textContent = withFriend ? "Create Game" : "Start Game";
-    document.getElementById("friend-rules").classList.toggle("hidden", !withFriend);
-    if (withFriend) {
-      friendBattleChance = settings.battleChance; // start from your usual setting
-      showFriendBattle();
+    const withOpponent = from === "lobby";
+    document.getElementById("setup-title").textContent = withOpponent ? "Game Rules" : "Choose a Time";
+    document.getElementById("setup-start").textContent = withOpponent ? "Create Game" : "Start Game";
+    document.getElementById("opponent-rules").classList.toggle("hidden", !withOpponent);
+    document.getElementById("setup-custom").classList.toggle("hidden", withOpponent);
+    if (withOpponent) {
+      opponentBattleChance = settings.battleChance; // start from your usual setting
+      showOpponentBattle();
     }
     showTimes();
   }
 
-  function showFriendBattle() {
-    document.getElementById("friend-battle").value = friendBattleChance;
-    document.getElementById("friend-battle-value").textContent = friendBattleChance + "%";
+  function showOpponentBattle() {
+    document.getElementById("opponent-battle").value = opponentBattleChance;
+    document.getElementById("opponent-battle-value").textContent = opponentBattleChance + "%";
   }
-  document.getElementById("friend-battle").addEventListener("input", function (event) {
-    friendBattleChance = Number(event.target.value);
-    showFriendBattle();
+  document.getElementById("opponent-battle").addEventListener("input", function (event) {
+    opponentBattleChance = Number(event.target.value);
+    showOpponentBattle();
   });
 
   function showTimes() {
@@ -3634,6 +4176,144 @@
       newGame();
     }
   });
+  // ---------- The position editor ----------
+
+  const editor = { board: startPosition.map(line => [...line]), turn: "white", tool: "Q" };
+
+  // Remember the last custom position, even after closing the page
+  try {
+    const saved = JSON.parse(localStorage.getItem("chess-custom-position"));
+    const isBoard = saved && Array.isArray(saved.board) && saved.board.length === 8 && saved.board.every(line =>
+      Array.isArray(line) && line.length === 8 &&
+      line.every(letter => letter === "" || (typeof letter === "string" && /^[kqrbnp]$/i.test(letter))));
+    if (isBoard) {
+      editor.board = saved.board;
+      editor.turn = saved.turn === "black" ? "black" : "white";
+    }
+  } catch (error) { /* start with the normal setup */ }
+
+  // Returns what's wrong with the position, or "" if it can be played
+  function findProblem() {
+    const all = editor.board.flat();
+    if (!all.includes("K")) return "Add a white king.";
+    if (!all.includes("k")) return "Add a black king.";
+    if ([...editor.board[0], ...editor.board[7]].some(letter => letter.toLowerCase() === "p")) {
+      return "Pawns can't be on the top or bottom row.";
+    }
+
+    // Borrow the real game's rules for a moment, then put everything back
+    const savedPosition = position.map(line => [...line]);
+    const savedTouched = [...touched];
+    const savedEnPassant = enPassant;
+    editor.board.forEach((line, i) => { position[i] = [...line]; });
+    enPassant = null;
+    if (position[7][4] !== "K") touched.add("7,4");
+    if (position[0][4] !== "k") touched.add("0,4");
+
+    let problem = "";
+    const other = otherColor(editor.turn);
+    if (isInCheck(other)) {
+      problem = (other === "white" ? "You are" : "The computer is") + " in check, but it isn't " +
+                (other === "white" ? "your" : "its") + " turn. Change who moves first.";
+    } else if (!hasLegalMove(editor.turn)) {
+      problem = (isInCheck(editor.turn) ? "This is already checkmate." : "This is already a stalemate.");
+    } else if (tooFewPieces()) {
+      problem = "There aren't enough pieces for anyone to win.";
+    }
+
+    savedPosition.forEach((line, i) => { position[i] = line; });
+    touched.clear();
+    savedTouched.forEach(name => touched.add(name));
+    enPassant = savedEnPassant;
+    return problem;
+  }
+
+  function drawEditor() {
+    const board = document.getElementById("edit-board");
+    board.innerHTML = "";
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        const square = document.createElement("div");
+        square.className = "square " + ((row + col) % 2 === 0 ? "light" : "dark");
+        square.dataset.edit = files[col] + (8 - row);
+        if (col === 0) addLabel(square, "rank", 8 - row);
+        if (row === 7) addLabel(square, "file", files[col]);
+        if (editor.board[row][col] !== "") addPiece(square, editor.board[row][col]);
+        square.addEventListener("click", () => editSquare(row, col));
+        board.appendChild(square);
+      }
+    }
+
+    // The pieces to choose from: white, then black, each with an eraser at the end
+    const box = document.getElementById("edit-pieces");
+    box.innerHTML = "";
+    for (const tool of [..."KQRBNP", "", ..."kqrbnp"]) {
+      const button = document.createElement("button");
+      const name = tool === "" ? "Erase" : (colorOf(tool) + " " + pieceNames[tool.toLowerCase()]);
+      if (tool === "") button.textContent = "Erase";
+      else addPiece(button, tool);
+      button.title = name;
+      button.setAttribute("aria-label", name);
+      button.setAttribute("aria-pressed", String(editor.tool === tool));
+      button.addEventListener("click", () => {
+        editor.tool = tool;
+        drawEditor();
+      });
+      box.appendChild(button);
+    }
+
+    document.getElementById("edit-first").textContent =
+      editor.turn === "white" ? "You go first" : "Computer first";
+    const problem = findProblem();
+    const message = document.getElementById("edit-message");
+    message.textContent = problem || "You play white. Pick a piece, then click squares to place it.";
+    message.classList.toggle("problem", problem !== "");
+    try {
+      localStorage.setItem("chess-custom-position", JSON.stringify({ board: editor.board, turn: editor.turn }));
+    } catch (error) { /* it lasts until the page is closed */ }
+  }
+
+  // Place the chosen piece, or remove it if the same piece is already there
+  function editSquare(row, col) {
+    const tool = editor.tool;
+    const isSame = editor.board[row][col] === tool;
+    if (tool.toLowerCase() === "k") { // there can only be one king of each color, so move it
+      editor.board = editor.board.map(line => line.map(letter => letter === tool ? "" : letter));
+    }
+    editor.board[row][col] = isSame ? "" : tool;
+    playSound("move");
+    drawEditor();
+  }
+
+  document.getElementById("setup-custom").addEventListener("click", function () {
+    document.getElementById("setup").classList.add("hidden");
+    document.getElementById("editor").classList.remove("hidden");
+    drawEditor();
+  });
+  document.getElementById("edit-standard").addEventListener("click", function () {
+    editor.board = startPosition.map(line => [...line]);
+    editor.turn = "white";
+    drawEditor();
+  });
+  document.getElementById("edit-clear").addEventListener("click", function () {
+    editor.board = startPosition.map(line => line.map(() => ""));
+    drawEditor();
+  });
+  document.getElementById("edit-first").addEventListener("click", function () {
+    editor.turn = otherColor(editor.turn);
+    drawEditor();
+  });
+  document.getElementById("edit-play").addEventListener("click", function () {
+    if (findProblem() !== "") return; // the message already says what's wrong
+    document.getElementById("editor").classList.add("hidden");
+    document.getElementById("game").classList.remove("hidden");
+    newGame({ board: editor.board, turn: editor.turn });
+  });
+  document.getElementById("edit-back").addEventListener("click", function () {
+    document.getElementById("editor").classList.add("hidden");
+    document.getElementById("setup").classList.remove("hidden");
+  });
+
   document.getElementById("setup-back").addEventListener("click", function () {
     document.getElementById("setup").classList.add("hidden");
     document.getElementById(setupFrom).classList.remove("hidden");
@@ -3642,7 +4322,7 @@
   // Play goes back to your game if there is one, or picks a time for a new one
   const home = document.getElementById("home");
   document.getElementById("play-button").addEventListener("click", function () {
-    if (touched.size === 0 || result) return openSetup("home");
+    if (turnsPlayed === 0 || result) return openSetup("home");
     home.classList.add("hidden");
     document.getElementById("game").classList.remove("hidden");
   });
@@ -3722,13 +4402,17 @@
     attackTapped = true;
   });
 
+  document.getElementById("lesson-continue").addEventListener("click", function () {
+    finishLesson();
+    this.blur(); // so Space attacks instead of pressing this again
+  });
   document.getElementById("duel-continue").addEventListener("click", () => finishDuel(duel.youWon));
   document.getElementById("new-game-button").addEventListener("click", function () {
     if (online) {
-      if (!result || !online.connected) return; // your friend already started the rematch
+      if (!result || !online.connected) return; // your opponent already started the rematch
       send({ type: "rematch" });
       startRematch();
-    } else if (touched.size === 0 || result) {
+    } else if (turnsPlayed === 0 || result) {
       openSetup("game"); // nothing to lose: no moves were made, or the game is over
     } else {
       confirmBox.showModal();
@@ -3771,7 +4455,7 @@
     home.classList.remove("hidden");
   });
 
-  // Tell your friend straight away if you close the page
+  // Tell your opponent straight away if you close the page
   window.addEventListener("pagehide", () => { if (peer) peer.destroy(); });
 
   // Home only switches screens, so your game is still there when you return.
@@ -3781,6 +4465,12 @@
     document.getElementById("game").classList.add("hidden");
     home.classList.remove("hidden");
   });
+
+  // Change this date with every new version. It shows in each player's own time zone.
+  const LAST_UPDATED = "2026-12-24T12:36-08:00";
+  document.getElementById("last-updated").textContent = "Last updated " +
+    new Date(LAST_UPDATED).toLocaleString([], { month: "short", day: "numeric", year: "numeric",
+                                                hour: "numeric", minute: "2-digit" });
 
   // Everything started, so the warning isn't needed
   document.getElementById("start-problem").remove();
