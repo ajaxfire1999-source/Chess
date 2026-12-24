@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chess Simulator</title>
+<title>Normal Chess</title>
 <style>
   /* One size to control the board, leaving room for the text and buttons */
   :root { --board-size: min(90vw, calc(100vh - 170px), 640px); }
@@ -81,23 +81,18 @@
   /* The piece you picked up */
   .selected { box-shadow: inset 0 0 0 5px #e0b23c; }
 
-  /* An attack about to happen: an arrow, a lunging attacker and a shaking target */
   #board { position: relative; }
-  #attack-arrow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
-  .square.attacking { background: #e8a33a; }
-  .square.under-attack { background: #d2452f; animation: danger 0.5s infinite alternate; }
-  .attacking .piece { position: relative; z-index: 4; }
-  .under-attack .piece { position: relative; z-index: 2; animation: tremble 0.12s infinite alternate; }
-  .attacking.battle .piece { animation: lunge 0.5s 3 ease-in-out; }
-  .attacking.capture .piece { animation: swoop 0.7s ease-in forwards; }
-  @keyframes danger { to { background: #ff8a6b; } }
-  @keyframes tremble { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
-  @keyframes lunge { 45% { transform: translate(calc(var(--reach-x) * 0.4), calc(var(--reach-y) * 0.4)); } }
-  @keyframes swoop { 25% { transform: translate(calc(var(--reach-x) * -0.08), calc(var(--reach-y) * -0.08)); }
-                     to { transform: translate(var(--reach-x), var(--reach-y)); } }
-  @media (prefers-reduced-motion: reduce) {
-    .attacking .piece, .under-attack, .under-attack .piece { animation: none !important; }
+  /* The "!" over a piece that was just attacked */
+  #surprise {
+    position: absolute;
+    z-index: 6;
+    font: bold calc(var(--board-size) * 0.065) / 1 Arial, sans-serif;
+    color: #ffffff;
+    -webkit-text-stroke: 4px #1b1b1b;
+    paint-order: stroke fill;
+    pointer-events: none;
   }
+  #cinema { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; cursor: pointer; }
 
   /* Squares it can move to: a see-through dark layer over the square */
   .available::after {
@@ -292,6 +287,90 @@
     color: #a9b8a4;
   }
 
+  /* The pause button, in the other corner */
+  #pause-button {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    z-index: 3;
+    width: 40px;
+    height: 40px;
+    padding: 9px;
+    color: #ecead8;
+    background: rgba(20, 26, 23, 0.7);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  #pause-button:hover { background: #141a17; }
+  #pause-button svg { display: block; width: 100%; height: 100%; }
+
+  /* The pause menu */
+  #pause {
+    box-sizing: border-box;
+    width: min(92vw, 380px);
+    max-height: 96vh;
+    padding: 24px;
+    overflow-y: auto;
+    text-align: center;
+    font-family: Arial, sans-serif;
+    color: #ecead8;
+    background: #1d2622;
+    border: 3px solid #141a17;
+    border-radius: 6px;
+  }
+  #pause::backdrop { background: rgba(8, 12, 10, 0.72); }
+  #pause h2 { font-size: 34px; margin: 0 0 6px; }
+  #pause-note { font-size: 15px; line-height: 1.4; margin: 0 0 16px; color: #a9b8a4; }
+  #pause > button {
+    display: block;
+    width: 100%;
+    margin: 0 0 8px;
+    padding: 13px 0;
+    font: bold 18px Arial, sans-serif;
+    color: #ecead8;
+    background: #3a4a42;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  #pause > button:hover { background: #4a5d53; }
+  #pause > #pause-resume { color: #26302b; background: #ecead8; }
+  #pause > #pause-resume:hover { background: #ffffff; }
+  #pause > button.sure { background: #a3301a; }
+  #pause > button.hidden { display: none; }
+  #pause summary { padding: 8px 0 0; font-size: 16px; font-weight: bold; cursor: pointer; }
+  #pause dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 12px 0 0; font-size: 14px; text-align: left; }
+  #pause dt { font-weight: bold; }
+  #pause dd { margin: 0; color: #a9b8a4; }
+  #pause.in-settings > :not(#settings) { display: none; }
+  #pause #settings { width: 100%; }
+  #pause #settings h2 { margin: 0 0 18px; }
+  #pause #settings button { box-sizing: border-box; width: 100%; min-width: 0; padding-left: 0; padding-right: 0; }
+
+  /* The way out of a dev test, in the same corner */
+  #dev-exit {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    z-index: 10;
+    height: 40px;
+    padding: 0 14px;
+    font: bold 14px Arial, sans-serif;
+    color: #26302b;
+    background: #f0c24b;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  #new-game-button.in-test { display: none; } /* a test uses the Dev Menu button instead */
+  #dev-exit:hover { background: #ffd970; }
+  #dev-exit .arrow { font-size: 18px; }
+  @media (max-aspect-ratio: 5/4) { /* no room beside the board, so only the arrow */
+    #dev-exit { width: 40px; padding: 0; }
+    #dev-exit .label { display: none; }
+  }
+
   /* The mute button, in the corner of every screen */
   #mute-button {
     position: fixed;
@@ -371,6 +450,26 @@
   .rank { top: 4px; left: 5px; }
   .file { bottom: 3px; right: 5px; }
 
+  /* The dev tests screen */
+  #dev { width: min(92vw, 760px); max-height: 100vh; padding: 12px 0; overflow-y: auto; font-family: Arial, sans-serif; color: #ecead8; }
+  #dev h2 { font-size: 28px; margin: 0 0 10px; text-align: center; }
+  #dev h3 { flex-basis: 100%; font-size: 17px; margin: 0; }
+  #dev section { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding: 12px; background: #1d2622; border-radius: 6px; }
+  #dev label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  #dev select, #dev button {
+    padding: 9px 12px;
+    font: bold 14px Arial, sans-serif;
+    color: #ecead8;
+    background: #3a4a42;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  #dev button:hover { background: #4a5d53; }
+  #dev [data-test="battle"], #dev #dev-back { color: #26302b; background: #ecead8; }
+  #dev #dev-back { display: block; min-width: 160px; margin: 0 auto; }
+  #dev p { flex-basis: 100%; margin: 0; font-size: 14px; color: #a9b8a4; }
+
   /* The perk screen */
   #perks { width: min(92vw, 720px); text-align: center; font-family: Arial, sans-serif; color: #ecead8; }
   #perks h2 { font-size: 34px; margin: 0 0 6px; }
@@ -391,6 +490,10 @@
   }
   .perk-card.rare { background: #1f4560; border-color: #6bb8ec; }
   .perk-card.legendary { background: #5c4410; border-color: #f0c24b; }
+  .perk-card.mythic { background: #5a1f66; border-color: #ff8af0; box-shadow: 0 0 18px rgba(255, 138, 240, 0.55); }
+  .perk-card.finishes { border-color: #f0c24b; box-shadow: 0 0 18px rgba(240, 194, 75, 0.6); }
+  .perk-card.finishes .perk-stack { color: #ffe27a; font-weight: bold; opacity: 1; }
+  .perk-card.unlocks .perk-stack { color: #ffb3f5; font-weight: bold; opacity: 1; }
   .perk-card:hover:enabled, .perk-card:focus-visible { filter: brightness(1.2); }
   .perk-card:disabled { cursor: default; opacity: 0.4; }
   .perk-card.picked { opacity: 1; box-shadow: 0 0 0 4px #ffffff; }
@@ -398,8 +501,40 @@
   .perk-name { font-size: 20px; line-height: 1.15; }
   .perk-text { flex: 1; }
   .perk-stack { font-size: 13px; opacity: 0.85; }
-  #perks #perk-wait { min-height: 1.4em; margin: 12px 0; font-weight: bold; }
+  #perks #perk-wait { min-height: 1.4em; margin: 0 0 6px; font-weight: bold; }
+  #perk-time { height: 8px; margin-bottom: 14px; background: #141a17; border-radius: 4px; overflow: hidden; }
+  #perk-time-left { height: 100%; background: #f0c24b; transition: width 1s linear; }
+  #perk-time-left.low { background: #ff6a4d; }
+  #perks #perk-info + .perk-owned { margin-top: 14px; }
   #perks .perk-owned { max-height: 4.2em; margin: 0 0 8px; overflow-y: auto; font-size: 14px; color: #a9b8a4; }
+
+  /* Very small phones */
+  @media (max-width: 560px) and (max-height: 640px) {
+    #perks h2 { font-size: 21px !important; margin: 0; }
+    #perks p { font-size: 13px !important; margin-bottom: 4px !important; line-height: 1.25; }
+    .perk-card { padding: 5px 8px !important; gap: 1px !important; font-size: 13px; line-height: 1.25; }
+    .perk-name { font-size: 16px; }
+    #perk-cards { gap: 6px !important; }
+    .perk-place { padding: 4px 6px !important; }
+    #perks .perk-owned { max-height: 1.4em !important; }
+  }
+
+  /* The picture that explains where perks work */
+  #perk-info { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0 0; text-align: left; }
+  .perk-place {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    font-size: 14px;
+    line-height: 1.3;
+    background: #1d2622;
+    border-radius: 6px;
+  }
+  .perk-place svg { flex: none; width: 58px; height: 58px; }
+  .perk-place b { display: block; font-size: 16px; }
+  .perk-place.on b { color: #f0c24b; }
+  .perk-place.off { color: #a9b8a4; }
 
   /* Classic or Perk Mode */
   #mode-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
@@ -418,6 +553,14 @@
   @media (max-width: 560px) {
     #perk-cards { grid-template-columns: 1fr; gap: 8px; }
     .perk-card { min-height: 0; padding: 9px 10px; gap: 3px; }
+    #perk-info { gap: 8px; margin-top: 9px; }
+    .perk-place { gap: 7px; padding: 6px 7px; font-size: 12px; }
+    .perk-place svg { width: 38px; height: 38px; }
+    .perk-place b { font-size: 13px; }
+    #perks #perk-wait { margin: 0 0 4px; }
+    #perk-time { margin-bottom: 8px; }
+    #perks #perk-info + .perk-owned { margin-top: 8px !important; }
+    #perks .perk-owned { max-height: 2.7em; margin-bottom: 4px; font-size: 13px; }
     #perks h2 { font-size: 26px; }
     #perks p { font-size: 15px; margin-bottom: 10px; }
   }
@@ -526,6 +669,10 @@
 </script>
 
 <!-- Mute button (or press M) -->
+<button id="pause-button" class="hidden" aria-label="Pause" title="Pause (Escape)">
+  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+</button>
+<button id="dev-exit" class="hidden" aria-label="Dev Menu" title="Back to the Dev Menu"><span class="arrow">&larr;</span><span class="label"> Dev Menu</span></button>
 <button id="mute-button" aria-label="Mute" aria-pressed="false" title="Mute (M)">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
     <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" stroke-linejoin="round"/>
@@ -536,10 +683,11 @@
 
 <!-- Screen 1: the home screen -->
 <div id="home">
-  <h1>Chess Simulator</h1>
+  <h1>Normal Chess</h1>
   <button id="play-button">Play</button>
   <button id="online-button">Play Online</button>
   <button id="settings-button">Settings</button>
+  <button id="dev-button">Dev Tests</button>
   <div id="last-updated"></div>
 </div>
 
@@ -611,6 +759,28 @@
   <button id="honor-yes">Accept</button>
 </dialog>
 
+<dialog id="pause" aria-labelledby="pause-title">
+  <h2 id="pause-title">Paused</h2>
+  <p id="pause-note"></p>
+  <button id="pause-resume" autofocus>Resume</button>
+  <button id="pause-settings">Settings</button>
+  <button id="pause-new">New Game</button>
+  <button id="pause-dev">Dev Menu</button>
+  <button id="pause-quit">Quit to Main Menu</button>
+  <details id="pause-help">
+    <summary>Controls</summary>
+    <dl>
+      <dt>WASD or arrows</dt><dd>Move in a battle</dd>
+      <dt>Space</dt><dd>Attack (hold for a big one)</dd>
+      <dt>E</dt><dd>Special move</dd>
+      <dt>Q</dt><dd>Dodge roll</dd>
+      <dt>1, 2, 3</dt><dd>Choose a perk</dd>
+      <dt>M</dt><dd>Mute</dd>
+      <dt>Escape</dt><dd>Pause and resume</dd>
+    </dl>
+  </details>
+</dialog>
+
 <dialog id="confirm" aria-labelledby="confirm-title">
   <h2 id="confirm-title">Start a new game?</h2>
   <p>Your current game will be lost.</p>
@@ -661,10 +831,68 @@
 <div id="perks" class="hidden">
   <h2 id="perk-title">Choose a perk</h2>
   <p id="perk-story"></p>
+  <p id="perk-wait"></p>
+  <div id="perk-time"><div id="perk-time-left"></div></div>
   <div id="perk-cards"></div>
-  <p id="perk-wait" aria-live="polite"></p>
+  <div id="perk-info">
+    <div class="perk-place on">
+      <svg viewBox="0 0 60 60" aria-hidden="true">
+        <!-- Crossed swords, with a tick -->
+        <g stroke="#141a17" stroke-width="1.5" stroke-linejoin="round">
+          <path d="M10 6l5 1 28 30-5 5L9 12z" fill="#dfe6ea"/><path d="M50 6l-5 1-28 30 5 5 29-30z" fill="#dfe6ea"/>
+          <path d="M34 43l9-9 3 3-9 9z" fill="#f0c24b"/><path d="M26 43l-9-9-3 3 9 9z" fill="#f0c24b"/>
+          <path d="M42 42l8 8-4 4-8-8z" fill="#8a5a33"/><path d="M18 42l-8 8 4 4 8-8z" fill="#8a5a33"/>
+        </g>
+        <circle cx="48" cy="14" r="11" fill="#3f9b5f" stroke="#ffffff" stroke-width="2"/>
+        <path d="M42.500 14.500l4 4 7.500-8" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span><b>In battles</b>Perks are working</span>
+    </div>
+    <div class="perk-place off">
+      <svg viewBox="0 0 60 60" aria-hidden="true">
+        <!-- A little chess board with a pawn, and a cross -->
+        <rect x="5" y="9" width="46" height="46" fill="#ecead8" stroke="#141a17" stroke-width="2"/>
+        <path d="M16.500 9h11.500v11.500h11.500v-11.500h11.500v11.500h-11.500v11.500h11.500v11.500h-11.500v11.500h-11.500v-11.500h-11.500v11.500h-11.500v-11.500h11.500v-11.500h-11.500v-11.500h11.500zM28 20.500h-11.500v11.500h11.500v11.500h11.500v-11.500h-11.500z" fill="#4f7a62" fill-rule="evenodd"/>
+        <path d="M28 20a6.500 6.500 0 0 1 4 11.500c1 6 5 8 6 14h-20c1-6 5-8 6-14a6.500 6.500 0 0 1 4-11.500z" fill="#ffffff" stroke="#141a17" stroke-width="2"/>
+        <circle cx="48" cy="14" r="11" fill="#b93a26" stroke="#ffffff" stroke-width="2"/>
+        <path d="M43.500 9.500l9 9M52.500 9.500l-9 9" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <span><b>On the chess board</b>No effect. Pieces move as normal</span>
+    </div>
+  </div>
   <div class="perk-owned"><b>Your perks: </b><span id="perk-mine"></span></div>
   <div class="perk-owned"><b id="perk-theirs-name"></b><span id="perk-theirs"></span></div>
+</div>
+
+<!-- Screen 9: shortcuts for testing features -->
+<div id="dev" class="hidden">
+  <h2>Dev Tests</h2>
+  <section>
+    <h3>Battle</h3>
+    <label>You <select id="dev-mine"><option value="p">Pawn</option><option value="n">Knight</option><option value="b">Bishop</option><option value="r">Rook</option><option value="q">Queen</option><option value="k">King</option></select></label>
+    <label>Computer <select id="dev-theirs"><option value="p">Pawn</option><option value="n">Knight</option><option value="b">Bishop</option><option value="r">Rook</option><option value="q" selected>Queen</option><option value="k">King</option></select></label>
+    <label>Attacker <select id="dev-attacker"><option value="you">You</option><option value="computer">Computer</option></select></label>
+    <label>Perks <select id="dev-perks"><option value="off">Off</option><option value="0">Choose one</option><option value="5">5 each</option><option value="15">15 each</option></select></label>
+    <button data-test="battle">Start Battle</button>
+  </section>
+  <section>
+    <h3>Scenes and rules</h3>
+    <button data-test="queenSlain">Your pawn takes a queen</button>
+    <button data-test="yourQueenFalls">Your queen is taken</button>
+    <button data-test="honor">Honor duel request</button>
+    <button data-test="mythic">Mythic perk unlocked</button>
+    <button data-test="promotion">Pawn promotion</button>
+    <button data-test="mate">Checkmate in one</button>
+    <button data-test="lowClock">Low clock</button>
+  </section>
+  <section>
+    <h3>Tools</h3>
+    <label>Sound <select id="dev-sound"></select></label>
+    <button data-test="sound">Play Sound</button>
+    <button data-test="reset">Reset Saved Data</button>
+    <p id="dev-message" aria-live="polite">Reset also brings back the first-time screens.</p>
+  </section>
+  <button id="dev-back">Back</button>
 </div>
 
 <script>
@@ -703,6 +931,13 @@
 
   let computerTimer = null; // the short pause before the computer moves
   const honorBox = document.getElementById("honor");
+  const pauseBox = document.getElementById("pause");
+
+  // The pause menu stops the whole game, but only against the computer. Online,
+  // your opponent is still playing, so the game carries on behind the menu.
+  function isPaused() {
+    return pauseBox.open && !online;
+  }
 
   // Time controls: minutes for each side, and seconds added after each move.
   // To add your own, add a line here. 0 minutes means no clock.
@@ -725,12 +960,7 @@
   let turnsPlayed = 0;
   let lastTick = 0;
 
-  // How long the board shows an attack before it happens, in seconds
-  const BATTLE_WARNING = 1.5;
-  const CAPTURE_WARNING = 0.7;
-  let attackShown = null;  // { from, target, isBattle } while an attack is being shown
-  let attackTimer = null;
-  let heldMessages = [];   // messages from your opponent that arrive in the meantime
+  let heldMessages = [];   // messages that arrive while the queen scene is playing
   let honorPending = false; // a king was just challenged, and hasn't answered yet
   let notice = "";         // a short message shown until the next move
   let lastMoveBattled = false; // so there are never two battles in a row
@@ -1026,14 +1256,14 @@
   // ---------- The chess clock ----------
 
   function isOnBoard() {
-    return !document.getElementById("game").classList.contains("hidden");
+    return !document.getElementById("game").classList.contains("hidden") && !isPaused();
   }
 
   // The clock only runs while someone is thinking about a chess move. It waits
   // for White's first move, and stops during battles. When you play the
   // computer, it also stops if you go back to the home screen.
   function isClockRunning() {
-    return gameTime.minutes > 0 && turnsPlayed > 0 && !result && !duel && !attackShown &&
+    return gameTime.minutes > 0 && turnsPlayed > 0 && !result && !duel && !isShowing() &&
       (online ? online.connected : isOnBoard());
   }
 
@@ -1405,7 +1635,7 @@
     const board = custom ? custom.board : startPosition;
     board.forEach((line, i) => { position[i] = [...line]; });
     clearTimeout(computerTimer); // cancel any move the computer was about to make
-    cancelAttack();
+    cancelScene();
     premove = null;
     honorPending = false;
     lastMoveBattled = false;
@@ -1526,6 +1756,15 @@
     audio.music.gain.value = settings.muted || isReading() ? 0 : settings.musicVolume / 100 * 0.4;
   }
 
+  // Sound freezes while you're paused or on another tab. It plays in the pause
+  // menu's settings, so you can hear what the sliders do.
+  function updateSleep() {
+    if (!audio) return;
+    const shouldSleep = document.hidden || (isPaused() && !pauseBox.classList.contains("in-settings"));
+    if (shouldSleep && audio.context.state === "running") audio.context.suspend();
+    if (!shouldSleep && audio.context.state === "suspended") audio.context.resume();
+  }
+
   function startAudio() {
     if (!audio) {
       const Context = window.AudioContext || window.webkitAudioContext;
@@ -1537,7 +1776,7 @@
       }
       updateVolume();
     }
-    if (audio.context.state === "suspended" && !document.hidden) audio.context.resume();
+    updateSleep();
   }
 
   // Shape the volume: a quick rise, then a fade to silence
@@ -1603,27 +1842,7 @@
     draw:     v => { for (const [pitch, delay] of [[440, 0], [440, 0.2]])
                        tone({ type: "triangle", from: pitch, time: 0.35, volume: 0.35 * v, delay: delay }); },
 
-    attackAlert: v => { [[330, 0], [330, 0.16], [494, 0.32]].forEach(([pitch, delay]) =>
-                          tone({ type: "sawtooth", from: pitch, time: delay > 0.3 ? 0.5 : 0.12, volume: 0.32 * v, delay: delay, cutoff: 1700 }));
-                        tone({ from: 90, to: 40, time: 0.4, volume: 0.8 * v, delay: 0.32 }); },
-    swoop:    v => noise({ filter: "bandpass", from: 400, to: 2600, time: 0.6, volume: 0.6 * v, attack: 0.25, sharp: 1.5 }),
-
     // The start and end of a battle
-    clash:    v => { noise({ from: 5000, to: 300, time: 0.4, volume: 0.8 * v });
-                     tone({ type: "sawtooth", from: 150, to: 45, time: 0.45, volume: 0.5 * v, cutoff: 900 });
-                     tone({ type: "square", from: 1900, to: 1700, time: 0.3, volume: 0.07 * v }); },
-    heartbeat: v => { tone({ from: 72, to: 44, time: 0.13, volume: 1 * v });
-                      tone({ from: 62, to: 38, time: 0.15, volume: 0.75 * v, delay: 0.13 }); },
-    stomp:    v => { noise({ from: 500, to: 45, time: 0.45, volume: 1 * v });
-                     tone({ from: 82, to: 26, time: 0.5, volume: 1 * v }); },
-    runAway:  v => { noise({ filter: "bandpass", from: 900, to: 5200, time: 0.4, volume: 0.8 * v, sharp: 1.5 });
-                     [659, 784, 988, 1319].forEach((pitch, i) =>
-                       tone({ type: "triangle", from: pitch, time: 0.13, volume: 0.35 * v, delay: i * 0.07 })); },
-    drum:     v => { tone({ from: 120, to: 48, time: 0.3, volume: 1 * v });
-                     noise({ from: 900, to: 150, time: 0.1, volume: 0.5 * v }); },
-    lockOn:   v => tone({ type: "square", from: 1240, time: 0.06, volume: 0.3 * v, cutoff: 4000 }),
-    horn:     v => { for (const pitch of [147, 220, 294])
-                       tone({ type: "sawtooth", from: pitch * 0.94, to: pitch, time: 0.9, volume: 0.26 * v, attack: 0.05, cutoff: 1300 }); },
     count:    v => tone({ type: "square", from: 440, time: 0.13, volume: 0.16 * v, cutoff: 2500 }),
     go:       v => tone({ type: "square", from: 880, time: 0.4, volume: 0.18 * v, cutoff: 3500 }),
     knockout: v => { noise({ from: 7000, to: 80, time: 1.1, volume: 1 * v });
@@ -1725,6 +1944,36 @@
       if (beat === 4 || beat === 12) noise({ from: 5000, to: 1200, time: 0.13, volume: 0.38, at: at, out: out }); // snare
       if (beat % 4 === 2) noise({ filter: "highpass", from: 7500, time: 0.04, volume: 0.2, at: at, out: out }); // cymbal
     } },
+    // For the queen's fall: a drum roll that builds up, a crash as the pawn lands,
+    // then a fanfare. It plays once. Each step is an eighth of a second
+    finale: { stepTime: 0.125, play(step, at) {
+      const out = audio.music;
+      const brass = (note, time, volume) => {
+        tone({ type: "sawtooth", from: pitchOf(note), time: time, volume: volume, attack: 0.02, cutoff: 2400, at: at, out: out });
+        tone({ type: "sawtooth", from: pitchOf(note) * 1.005, time: time, volume: volume * 0.7, attack: 0.02, cutoff: 1800, at: at, out: out });
+      };
+      if (step < 14) { // the climb, in D minor
+        const build = 0.25 + step / 14 * 0.75;
+        noise({ from: 900 + step * 160, to: 300, time: 0.12, volume: 0.5 * build, at: at, out: out });
+        if (step % 2 === 0) {
+          tone({ from: 105, to: 48, time: 0.3, volume: 0.9 * build, at: at, out: out });
+          [38, 50].forEach(note => tone({ type: "sawtooth", from: pitchOf(note), time: 0.3, volume: 0.35 * build, cutoff: 700, at: at, out: out }));
+          brass([62, 65, 68, 69, 70, 72, 73][step / 2], 0.28, 0.2 * build);
+        }
+      }
+      if (step === 14) { // the crash
+        noise({ from: 9000, to: 200, time: 1.6, volume: 0.9, at: at, out: out });
+        [26, 38, 45].forEach(note => tone({ type: "sawtooth", from: pitchOf(note), time: 1.6, volume: 0.5, cutoff: 900, at: at, out: out }));
+      }
+      // The fanfare, in bright D major
+      const fanfare = { 16: [62, 66, 69], 18: [62, 66, 69], 19: [62, 66, 69], 20: [67, 71, 74], 23: [69, 73, 76], 26: [66, 69, 74, 78, 81] };
+      if (fanfare[step]) {
+        const isLast = step === 26;
+        fanfare[step].forEach(note => brass(note, isLast ? 2.2 : 0.36, 0.24));
+        tone({ from: 95, to: 45, time: 0.4, volume: 1, at: at, out: out });
+        tone({ type: "sawtooth", from: pitchOf(isLast ? 38 : 43), time: isLast ? 2.2 : 0.36, volume: 0.4, cutoff: 600, at: at, out: out });
+      }
+    } },
     // Slow and quiet, for thinking. Each step is an 8th note
     calm: { stepTime: 60 / 72 / 2, play(step, at) {
       const bar = Math.floor(step / 8) % 4, beat = step % 8;
@@ -1749,7 +1998,7 @@
       playing.name = "";
       return;
     }
-    const name = isFighting() ? "battle" : "calm";
+    const name = cinema ? "finale" : isFighting() ? "battle" : "calm";
     if (playing.name !== name) playing = { name: name, step: 0, next: now + 0.15 };
     if (playing.next < now - 0.3) playing.next = now + 0.05; // the page was asleep
     const song = songs[name];
@@ -1790,81 +2039,14 @@
     // If this move is a battle, the very next move can't be one
     lastMoveBattled = battle;
 
-    const goAhead = () => {
-      if (battle) startDuel(from, to, autoQueen);
-      else finishMove(from, to, autoQueen);
-    };
-    // Both players see a battle coming. A plain capture is only shown to the
-    // player losing a piece, because the other one just chose it.
-    if (battle) showAttack(from, to, true, BATTLE_WARNING, goAhead);
-    else if (isCaptureMove(from, to) && isOpponentTurn()) showAttack(from, to, false, CAPTURE_WARNING, goAhead);
-    else goAhead();
+    if (battle) playAttack(from, to, () => startDuel(from, to, autoQueen));
+    else finishMove(from, to, autoQueen);
   }
 
-  // Point out who is attacking whom on the board, then carry on
-  function showAttack(from, to, isBattle, seconds, goAhead) {
-    if (seconds <= 0) return goAhead();
-    // In en passant, the piece being attacked isn't on the square being moved to
-    const target = position[to.row][to.col] !== "" ? to : { row: from.row, col: to.col };
-    attackShown = { from: from, target: target, isBattle: isBattle };
-    clearSelection();
-    playSound(isBattle ? "attackAlert" : "swoop");
-    drawBoard();
-
-    const finish = () => {
-      if (!isOnBoard()) { // you're on another screen, so wait for you to come back
-        attackTimer = setTimeout(finish, 300);
-        return;
-      }
-      tickClock();
-      attackShown = null;
-      drawBoard();
-      goAhead();
-      const waiting = heldMessages;
-      heldMessages = [];
-      waiting.forEach(receive);
-    };
-    attackTimer = setTimeout(finish, seconds * 1000);
-  }
-
-  function cancelAttack() {
-    clearTimeout(attackTimer);
-    attackShown = null;
+  function cancelScene() {
+    jumping = null;
+    cinema = null;
     heldMessages = [];
-  }
-
-  // Like "The computer's knight attacks your bishop!"
-  function attackText() {
-    const nameAt = sq => pieceNames[position[sq.row][sq.col].toLowerCase()];
-    const attacker = nameAt(attackShown.from), target = nameAt(attackShown.target);
-    const text = isOpponentTurn()
-      ? (online ? "Your opponent's " : "The computer's ") + attacker + " attacks your " + target + "!"
-      : "Your " + attacker + " attacks the " + target + "!";
-    return text + (attackShown.isBattle ? " Battle!" : "");
-  }
-
-  // An arrow from the attacker to its target. One square is one unit wide.
-  function drawAttackArrow() {
-    const place = sq => myColor === "white" ? { x: sq.col + 0.5, y: sq.row + 0.5 }
-                                            : { x: 7.5 - sq.col, y: 7.5 - sq.row };
-    const start = place(attackShown.from), end = place(attackShown.target);
-    const length = Math.hypot(end.x - start.x, end.y - start.y);
-    const dx = (end.x - start.x) / length, dy = (end.y - start.y) / length;
-    const at = (along, side) => (start.x + dx * along - dy * side).toFixed(3) + "," +
-                                (start.y + dy * along + dx * side).toFixed(3);
-    const tip = length - 0.18, neck = tip - 0.34;
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("id", "attack-arrow");
-    svg.setAttribute("viewBox", "0 0 8 8");
-    const arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-    arrow.setAttribute("points", [at(0.3, 0.07), at(neck, 0.07), at(neck, 0.22), at(tip, 0),
-                                  at(neck, -0.22), at(neck, -0.07), at(0.3, -0.07)].join(" "));
-    arrow.setAttribute("fill", "#d2452f");
-    arrow.setAttribute("fill-opacity", "0.85");
-    arrow.setAttribute("stroke", "#ffffff");
-    arrow.setAttribute("stroke-width", "0.035");
-    svg.appendChild(arrow);
-    board.appendChild(svg);
   }
 
   function finishMove(from, to, autoQueen) {
@@ -1929,6 +2111,7 @@
 
   // Show the battle screen and start the fight. "duel" must be set first.
   function openArena(attackerSquare, defenderSquare, story) {
+    rememberBoard();
     document.getElementById("confirm").close(); // in case the computer attacks while it is open
     document.getElementById("duel-story").textContent = story;
     // In Perk Mode, both players choose a perk before the fight is set up
@@ -1950,6 +2133,7 @@
     document.getElementById("game").classList.add("hidden");
     document.getElementById("duel").classList.remove("hidden");
     startLesson();
+    glideFromBoard();
     runArena();
   }
 
@@ -1969,7 +2153,10 @@
 
     // The capture happens if the attacker won, whichever side that was
     if (youWon === youAttack) {
-      finishMove(from, to, autoQueen);
+      const goAhead = () => finishMove(from, to, autoQueen);
+      const isUpset = position[from.row][from.col].toLowerCase() === "p" && position[to.row][to.col].toLowerCase() === "q";
+      if (isUpset) playQueenFall(from, to, goAhead);
+      else goAhead();
     } else {
       failCapture();
     }
@@ -1993,11 +2180,10 @@
   const BOUNCES = 1;         // how many times a shot can ricochet
   const LEAP_SPEED = 650;
   const FIGHT_LENGTH = 45;   // seconds before the healthier piece wins
-  const INTRO = 2.2;         // seconds of opening animation
-  const UNDERDOG_INTRO = 3;  // lopsided fights get a longer one
   const KNOCKOUT_TIME = 1.2; // how long the final blow lasts
   const SLOW_MOTION = 0.25;  // and how fast things move during it
-  const COUNTDOWN = 3;       // the board grows during this
+  // How long the view takes to glide in from the chess board. The fight starts right after
+  const GLIDE_TIME = 0.6;
   // The attacker already starts lined up for a hit, so they get no extra health.
   // 1.1 would give them 10% more, and 0.9 would give them 10% less.
   const ATTACKER_BONUS = 1;
@@ -2023,12 +2209,16 @@
     k: { health: 105, speed: 205, damage: 18, wait: 0.7,  range: 140,  weapon: null,     specialWait: 11 }
   };
 
-  // When one piece is worth a lot more, the weaker one wins by staying alive
+  // When one piece is worth a lot more, the fight has a time limit. If time runs
+  // out, the defender keeps their piece. So a weak defender only has to survive,
+  // but a weak attacker has to win by knockout to take the bigger piece.
   const fightValues = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 4 };
   const UNDERDOG_SHARE = 0.4;   // an underdog is worth at most this much of its enemy
   const UNDERDOG_GAP = 3;       // and at least this many points less
   const SURVIVE_TIME = 25;      // how many seconds it has to last
+  const CHALLENGER_DAMAGE = { p: 2.6, n: 2.6, b: 1.6, r: 1, q: 1, k: 1 }; // weak attackers hit harder, so an upset is possible
   const LESSON_TIME = 3;        // seconds before you can skip a rule you haven't seen before
+  const CHART_TIME = 1;         // the same for the piece values, so a double click doesn't skip them
   const HUNTER_SPEED = 1.1;     // the stronger piece runs this much faster than the underdog
 
   // Skill moves that every class has
@@ -2087,99 +2277,135 @@
 
   const perkList = [
     // ----- For every piece -----
-    { id: "hide", name: "Tough Hide", rarity: "common", max: 5, text: "+12% health",
+    { id: "hide", name: "Tough Hide", rarity: "common", max: 8, text: "+12% health",
       apply: (s, n) => { s.health *= 1 + 0.12 * n; } },
-    { id: "edge", name: "Sharp Edge", rarity: "common", max: 5, text: "+10% damage",
+    { id: "edge", name: "Sharp Edge", rarity: "common", max: 8, text: "+10% damage",
       apply: (s, n) => { s.might *= 1 + 0.1 * n; } },
-    { id: "feet", name: "Quick Feet", rarity: "common", max: 4, text: "+7% movement speed",
-      apply: (s, n) => { s.speed *= 1 + 0.07 * n; } },
-    { id: "rapid", name: "Rapid Hands", rarity: "common", max: 4, text: "Attack 8% faster",
+    { id: "feet", name: "Quick Feet", rarity: "common", max: 6, text: "+6% movement speed",
+      apply: (s, n) => { s.speed *= 1 + 0.06 * n; } },
+    { id: "rapid", name: "Rapid Hands", rarity: "common", max: 6, text: "Attack 8% faster",
       apply: (s, n) => { s.wait *= Math.pow(0.92, n); } },
-    { id: "reach", name: "Long Reach", rarity: "common", max: 3, text: "Attacks reach 15% further, and shots fly 10% faster",
-      apply: (s, n) => { s.range *= 1 + 0.15 * n; s.shotSpeed *= 1 + 0.1 * n; } },
-    { id: "steady", name: "Steady Aim", rarity: "common", max: 3, text: "Charge attacks 15% faster",
+    { id: "reach", name: "Long Reach", rarity: "common", max: 5, text: "Attacks reach 12% further, and shots fly 10% faster",
+      apply: (s, n) => { s.range *= 1 + 0.12 * n; s.shotSpeed *= 1 + 0.1 * n; } },
+    { id: "steady", name: "Steady Aim", rarity: "common", max: 5, text: "Charge attacks 15% faster",
       apply: (s, n) => { s.chargeTime *= Math.pow(0.85, n); } },
-    { id: "nimble", name: "Nimble", rarity: "common", max: 3, text: "Dodge roll is ready 20% sooner",
-      apply: (s, n) => { s.rollWait *= Math.pow(0.8, n); } },
-    { id: "focus", name: "Focus", rarity: "common", max: 3, text: "Special moves are ready 15% sooner",
-      apply: (s, n) => { s.specialWait *= Math.pow(0.85, n); } },
-    { id: "mend", name: "Second Wind", rarity: "common", max: 3, text: "Heal 1.5 health every second",
-      apply: (s, n) => { s.mend += 1.5 * n; } },
-    { id: "bounce", name: "Rubber Rounds", rarity: "rare", max: 2, text: "Shots ricochet one more time",
+    { id: "nimble", name: "Nimble", rarity: "common", max: 5, text: "Dodge roll is ready 15% sooner",
+      apply: (s, n) => { s.rollWait *= Math.pow(0.85, n); } },
+    { id: "focus", name: "Focus", rarity: "common", max: 5, text: "Special moves are ready 12% sooner",
+      apply: (s, n) => { s.specialWait *= Math.pow(0.88, n); } },
+    { id: "mend", name: "Second Wind", rarity: "common", max: 5, text: "Heal 0.8 health every second",
+      apply: (s, n) => { s.mend += 0.8 * n; } },
+    { id: "bounce", name: "Rubber Rounds", rarity: "rare", max: 3, text: "Shots ricochet one more time",
       apply: (s, n) => { s.bounces += n; } },
-    { id: "bank", name: "Pool Shark", rarity: "rare", max: 2, text: "Bank shots do 30% more damage",
+    { id: "bank", name: "Pool Shark", rarity: "rare", max: 4, text: "Bank shots do 30% more damage",
       apply: (s, n) => { s.bank += 0.3 * n; } },
-    { id: "fang", name: "Vampire Fang", rarity: "rare", max: 3, text: "Heal for 10% of the damage your hits do",
-      apply: (s, n) => { s.lifesteal += 0.1 * n; } },
-    { id: "thorns", name: "Thorns", rarity: "rare", max: 2, text: "Enemies take back 20% of the damage they do",
-      apply: (s, n) => { s.thorns += 0.2 * n; } },
-    { id: "rage", name: "Cornered", rarity: "rare", max: 2, text: "Below 35% health: +15% speed and +20% damage",
+    { id: "fang", name: "Vampire Fang", rarity: "rare", max: 5, text: "Heal for 7% of the damage your hits do",
+      apply: (s, n) => { s.lifesteal += 0.07 * n; } },
+    { id: "thorns", name: "Thorns", rarity: "rare", max: 4, text: "Enemies take back 12% of the damage they do",
+      apply: (s, n) => { s.thorns += 0.12 * n; } },
+    { id: "rage", name: "Cornered", rarity: "rare", max: 4, text: "Below 35% health: +15% speed and +20% damage",
       apply: (s, n) => { s.rage += n; } },
-    { id: "first", name: "First Strike", rarity: "rare", max: 2, text: "Your first hit in each battle does 60% more damage",
-      apply: (s, n) => { s.firstStrike += 0.6 * n; } },
-    { id: "bubble", name: "Bubble Shield", rarity: "rare", max: 2, text: "Block the first hit in each battle",
+    { id: "first", name: "First Strike", rarity: "rare", max: 4, text: "Your first hit in each battle does 40% more damage",
+      apply: (s, n) => { s.firstStrike += 0.4 * n; } },
+    { id: "bubble", name: "Bubble Shield", rarity: "rare", max: 3, text: "Block the first hit in each battle",
       apply: (s, n) => { s.bubble += n; } },
-    { id: "ghost", name: "Ghost Step", rarity: "rare", max: 2, text: "Stay immune 40% longer after being hit",
-      apply: (s, n) => { s.immuneTime *= 1 + 0.4 * n; } },
-    { id: "slayer", name: "Giant Slayer", rarity: "rare", max: 2, text: "+15% damage to pieces worth more than yours",
+    { id: "ghost", name: "Ghost Step", rarity: "rare", max: 4, text: "Stay immune 25% longer after being hit",
+      apply: (s, n) => { s.immuneTime *= 1 + 0.25 * n; } },
+    { id: "slayer", name: "Giant Slayer", rarity: "rare", max: 4, text: "+15% damage to pieces worth more than yours",
       apply: (s, n) => { s.slayer += 0.15 * n; } },
     { id: "ember", name: "Ember Touch", rarity: "rare", max: 1, text: "Your hits set the ground on fire",
       apply: s => { s.ember = true; } },
     { id: "glass", name: "Glass Cannon", rarity: "legendary", max: 1, text: "+40% damage, but 20% less health",
       apply: s => { s.might *= 1.4; s.health *= 0.8; } },
+    { id: "homing", name: "Homing Shots", rarity: "legendary", max: 1, text: "Shots curve a little toward the enemy (less for queens)",
+      apply: s => { s.homing = true; } },
     { id: "angel", name: "Guardian Angel", rarity: "legendary", max: 1, text: "Once per battle, survive a knockout with 20% health",
       apply: s => { s.angel = 1; } },
 
     // ----- Pawn: Squire -----
     { id: "early", piece: "p", name: "Early Promotion", rarity: "rare", max: 2, text: "Promote after one less hit",
       apply: (s, n) => { s.hitsNeeded -= n; } },
-    { id: "crowned", piece: "p", name: "Long Reign", rarity: "common", max: 3, text: "Promotion lasts 2 seconds longer",
-      apply: (s, n) => { s.powerTime += 2 * n; } },
+    { id: "crowned", piece: "p", name: "Long Reign", rarity: "common", max: 4, text: "Promotion lasts 1.5 seconds longer",
+      apply: (s, n) => { s.powerTime += 1.5 * n; } },
     { id: "passant", piece: "p", name: "En Passant", rarity: "legendary", max: 1, text: "Your spear also jabs left and right",
       apply: s => { s.sideJab = true; } },
 
+    { id: "royal", piece: "p", name: "Royal Blood", rarity: "mythic", max: 1, text: "Start every battle promoted, and attack like a queen while promoted",
+      apply: s => { s.royal = true; } },
+
     // ----- Knight: Gunman -----
-    { id: "cylinder", piece: "n", name: "Bigger Cylinder", rarity: "common", max: 3, text: "+2 bullets",
+    { id: "cylinder", piece: "n", name: "Bigger Cylinder", rarity: "common", max: 4, text: "+2 bullets",
       apply: (s, n) => { s.maxAmmo += 2 * n; } },
-    { id: "loader", piece: "n", name: "Speed Loader", rarity: "common", max: 2, text: "Reload 25% faster",
-      apply: (s, n) => { s.reloadTime *= Math.pow(0.75, n); } },
+    { id: "loader", piece: "n", name: "Speed Loader", rarity: "common", max: 4, text: "Reload 20% faster",
+      apply: (s, n) => { s.reloadTime *= Math.pow(0.8, n); } },
     { id: "twin", piece: "n", name: "Twin Revolvers", rarity: "legendary", max: 1, text: "Fire a free second bullet along the next closest L",
       apply: s => { s.twin = true; } },
 
+    { id: "noon", piece: "n", name: "High Noon", rarity: "mythic", max: 1, text: "After Trick Leap, fire nonstop with free bullets for 2.5 seconds",
+      apply: s => { s.noon = true; } },
+
     // ----- Bishop: Fire Mage -----
-    { id: "boom", piece: "b", name: "Big Boom", rarity: "common", max: 3, text: "Explosions are 25% bigger",
-      apply: (s, n) => { s.blastSize *= 1 + 0.25 * n; } },
-    { id: "inferno", piece: "b", name: "Inferno", rarity: "rare", max: 2, text: "Flame Trail burns 40% hotter and 1 second longer",
+    { id: "boom", piece: "b", name: "Big Boom", rarity: "common", max: 4, text: "Explosions are 20% bigger",
+      apply: (s, n) => { s.blastSize *= 1 + 0.2 * n; } },
+    { id: "inferno", piece: "b", name: "Inferno", rarity: "rare", max: 3, text: "Flame Trail burns 40% hotter and 1 second longer",
       apply: (s, n) => { s.fireHeat += 0.4 * n; s.fireExtra += n; } },
     { id: "split", piece: "b", name: "Meteor Shower", rarity: "legendary", max: 1, text: "Giant fireballs burst into 4 small ones",
       apply: s => { s.split = true; } },
 
+    { id: "nova", piece: "b", name: "Supernova", rarity: "mythic", max: 1, text: "Flame Trail also blasts fireballs in all 8 directions",
+      apply: s => { s.nova = true; } },
+
     // ----- Rook: Tank -----
-    { id: "shells", piece: "r", name: "Heavy Shells", rarity: "common", max: 3, text: "Cannonballs shove 30% harder and do 6% more damage",
-      apply: (s, n) => { s.push *= 1 + 0.3 * n; s.might *= 1 + 0.06 * n; } },
-    { id: "keep", piece: "r", name: "Thick Walls", rarity: "rare", max: 2, text: "Fortress lasts 0.7 seconds longer and heals 12",
-      apply: (s, n) => { s.fortressTime += 0.7 * n; s.fortressHeal += 12 * n; } },
-    { id: "wreck", piece: "r", name: "Demolition", rarity: "rare", max: 2, text: "Wrecking balls smash 1 more piece",
+    { id: "shells", piece: "r", name: "Heavy Shells", rarity: "common", max: 4, text: "Cannonballs shove 20% harder and do 6% more damage",
+      apply: (s, n) => { s.push *= 1 + 0.2 * n; s.might *= 1 + 0.06 * n; } },
+    { id: "keep", piece: "r", name: "Thick Walls", rarity: "rare", max: 3, text: "Fortress lasts 0.5 seconds longer and heals 12",
+      apply: (s, n) => { s.fortressTime += 0.5 * n; s.fortressHeal += 12 * n; } },
+    { id: "wreck", piece: "r", name: "Demolition", rarity: "rare", max: 3, text: "Wrecking balls smash 1 more piece",
       apply: (s, n) => { s.smash += n; } },
 
+    { id: "siege", piece: "r", name: "Siege Engine", rarity: "mythic", max: 1, text: "Move during Fortress, and launch 4 wrecking balls when it starts",
+      apply: s => { s.siege = true; } },
+
     // ----- Queen: Assassin -----
-    { id: "shadow", piece: "q", name: "Long Shadow", rarity: "common", max: 2, text: "Shadow Dash goes 20% further and cuts 25% deeper",
-      apply: (s, n) => { s.dashLength *= 1 + 0.2 * n; s.dashDamage *= 1 + 0.25 * n; } },
-    { id: "poison", piece: "q", name: "Poison Blades", rarity: "rare", max: 2, text: "Hits poison for 6 damage over 3 seconds",
+    { id: "shadow", piece: "q", name: "Long Shadow", rarity: "common", max: 4, text: "Shadow Dash goes 12% further and cuts 25% deeper",
+      apply: (s, n) => { s.dashLength *= 1 + 0.12 * n; s.dashDamage *= 1 + 0.25 * n; } },
+    { id: "poison", piece: "q", name: "Poison Blades", rarity: "rare", max: 3, text: "Hits poison for 6 damage over 3 seconds",
       apply: (s, n) => { s.poison += 2 * n; } },
     { id: "chain", piece: "q", name: "Encore", rarity: "legendary", max: 1, text: "A dash that hits is ready again in 1.5 seconds",
       apply: s => { s.encore = true; } },
 
+    { id: "cuts", piece: "q", name: "Thousand Cuts", rarity: "mythic", max: 1, text: "Shadow Dash ends with a storm of 16 daggers",
+      apply: s => { s.cuts = true; } },
+
     // ----- King: Warlord -----
-    { id: "army", piece: "k", name: "Royal Army", rarity: "rare", max: 2, text: "Royal Guard calls 1 more pawn",
+    { id: "army", piece: "k", name: "Royal Army", rarity: "rare", max: 3, text: "Royal Guard calls 1 more pawn",
       apply: (s, n) => { s.guards += n; } },
-    { id: "sword", piece: "k", name: "Greatsword", rarity: "common", max: 3, text: "Sword reaches 10% further",
+    { id: "sword", piece: "k", name: "Greatsword", rarity: "common", max: 4, text: "Sword reaches 10% further",
       apply: (s, n) => { s.range *= 1 + 0.1 * n; } },
     { id: "decree", piece: "k", name: "Royal Decree", rarity: "legendary", max: 1, text: "Whirlwind also calls a pawn to fight for you",
-      apply: s => { s.decree = true; } }
+      apply: s => { s.decree = true; } },
+    { id: "legion", piece: "k", name: "Endless Legion", rarity: "mythic", max: 1, text: "Royal Guard calls 4 more pawns, and guards hit twice as hard",
+      apply: s => { s.guards += 4; s.guardDamage *= 2; } }
   ];
   const perksById = Object.fromEntries(perkList.map(perk => [perk.id, perk]));
-  const rarityWeights = { common: 60, rare: 30, legendary: 10 };
+  const rarityWeights = { common: 60, rare: 30, legendary: 10, mythic: 10 };
+
+  // The last level of a perk counts as 3 levels, so finishing one really pays off
+  const MAX_BONUS = 2;
+  const hasMaxBonus = perk => perk.max > 1;
+  function perkLevel(perk, copies) {
+    return hasMaxBonus(perk) && copies >= perk.max ? perk.max + MAX_BONUS : copies;
+  }
+
+  // Mythic perks are locked until you max out any other perk for that piece. Perks
+  // with only one level don't count
+  function isUnlocked(owned, perk) {
+    return perk.rarity !== "mythic" || perkList.some(other => other.piece === perk.piece && hasMaxBonus(other) &&
+                                                             (owned[other.id] || 0) >= other.max);
+  }
+  function canTake(owned, perk) {
+    return (owned[perk.id] || 0) < perk.max && isUnlocked(owned, perk);
+  }
 
   // Everything a perk can change, starting from the normal rules
   function buildStats(type, owned) {
@@ -2192,11 +2418,12 @@
       blastSize: 1, fireHeat: 1, fireExtra: 0, split: false,
       push: CANNON_PUSH, fortressTime: FORTRESS_TIME, fortressHeal: 0, smash: 2,
       dashLength: DASH_LENGTH, dashDamage: DASH_DAMAGE, poison: 0, encore: false,
-      guards: 2, decree: false
+      guards: 2, decree: false, guardDamage: GUARD_DAMAGE,
+      royal: false, noon: false, nova: false, siege: false, cuts: false, homing: false
     };
     for (const id in owned) {
       const perk = perksById[id];
-      if (!perk.piece || perk.piece === type) perk.apply(stats, owned[id]);
+      if (!perk.piece || perk.piece === type) perk.apply(stats, perkLevel(perk, owned[id]));
     }
     return stats;
   }
@@ -2204,6 +2431,7 @@
   let perkMode = false;       // the choice for the next game
   let gamePerks = false;      // whether the current game uses perks
   let soloPerks = { mine: {}, theirs: {} }; // kept from game to game
+  let perksBeforeTest = null; // your real perks during a dev test, put back when it ends
 
   // Perks belong to a player, not a color, so they survive swapping sides
   function currentPerks() {
@@ -2218,10 +2446,12 @@
   }
 
   // Pick a random perk, where rarer ones come up less often
-  function drawPerk(pool) {
-    let roll = Math.random() * pool.reduce((sum, perk) => sum + rarityWeights[perk.rarity], 0);
+  function drawPerk(pool, owned = {}) {
+    // Perks you've already started are twice as likely, so you can finish them
+    const weightOf = perk => rarityWeights[perk.rarity] * (owned[perk.id] ? 2 : 1);
+    let roll = Math.random() * pool.reduce((sum, perk) => sum + weightOf(perk), 0);
     for (const perk of pool) {
-      roll -= rarityWeights[perk.rarity];
+      roll -= weightOf(perk);
       if (roll <= 0) return perk;
     }
     return pool[pool.length - 1];
@@ -2232,11 +2462,13 @@
   function offerPerks(owned, type) {
     const offers = [];
     const draw = test => {
-      const pool = perkList.filter(perk => (owned[perk.id] || 0) < perk.max && !offers.includes(perk) && test(perk));
-      if (pool.length > 0) offers.push(drawPerk(pool));
+      const pool = perkList.filter(perk => canTake(owned, perk) && !offers.includes(perk) && test(perk));
+      if (pool.length > 0) offers.push(drawPerk(pool, owned));
     };
     draw(perk => !perk.piece);
-    draw(perk => perk.piece === type);
+    // An unlocked Mythic perk for this piece always gets offered
+    draw(perk => perk.piece === type && perk.rarity === "mythic");
+    if (offers.length < 2) draw(perk => perk.piece === type);
     while (offers.length < 3) {
       const before = offers.length;
       draw(() => true);
@@ -2250,7 +2482,7 @@
   }
 
   // ----- The perk screen -----
-  const PERK_LIMIT = 30; // seconds to choose in an online game
+  const PERK_LIMIT = 15; // seconds to choose, or the first perk is picked for you
   let perkTimer = null;
 
   // Show the choices, then call goAhead once both players have picked
@@ -2275,21 +2507,29 @@
       const theirs = offerPerks(currentPerks().theirs, theirType);
       const pick = theirs[Math.floor(Math.random() * theirs.length)];
       duel.perkChoice.theirs = pick ? pick.id : null;
-    } else {
-      let left = PERK_LIMIT;
-      const tick = () => {
-        document.getElementById("perk-wait").textContent = duel.perkChoice.mine !== undefined
-          ? "Waiting for your opponent to choose..." : left + " seconds to choose";
-        if (left-- <= 0 && duel.perkChoice.mine === undefined) pickPerk(offers.length > 0 ? offers[0].id : null);
-      };
-      tick();
-      perkTimer = setInterval(tick, 1000);
     }
+
+    // Count down, and pick the first one if time runs out
+    let left = PERK_LIMIT;
+    const bar = document.getElementById("perk-time-left");
+    const tick = () => {
+      if (isPaused()) return;
+      if (!duel || !duel.perkChoice || duel.perkChoice.mine !== undefined) return clearInterval(perkTimer);
+      if (left === 0) return pickPerk(offers.length > 0 ? offers[0].id : null);
+      document.getElementById("perk-wait").textContent = left + (left === 1 ? " second left" : " seconds left");
+      bar.style.width = left / PERK_LIMIT * 100 + "%";
+      bar.classList.toggle("low", left <= 5);
+      if (left <= 5) playSound("count");
+      left--;
+    };
+    clearInterval(perkTimer);
+    tick();
+    perkTimer = setInterval(tick, 1000);
     if (offers.length === 0) pickPerk(null);
   }
 
   function describePerks(owned) {
-    const names = Object.keys(owned).map(id => perksById[id].name + (owned[id] > 1 ? " x" + owned[id] : ""));
+    const names = Object.keys(owned).map(id => perksById[id].name + (hasMaxBonus(perksById[id]) && owned[id] >= perksById[id].max ? " MAX" : owned[id] > 1 ? " x" + owned[id] : ""));
     return names.length > 0 ? names.join(", ") : "none yet";
   }
 
@@ -2312,7 +2552,13 @@
           (perk.piece ? pieceNames[perk.piece] + " only" : "all pieces"));
       add("b", "perk-name", perk.name);
       add("span", "perk-text", perk.text);
-      add("span", "perk-stack", "You have " + have + " of " + perk.max);
+      const unlocks = perk.piece && hasMaxBonus(perk) && have + 1 === perk.max &&
+        !isUnlocked(mine, perkList.find(other => other.piece === perk.piece && other.rarity === "mythic"));
+      add("span", "perk-stack", unlocks ? "MAX: counts x3 + unlocks Mythic!" :
+          !hasMaxBonus(perk) ? "One of a kind" :
+          have + 1 === perk.max ? "MAX: this level counts x3!" : "You have " + have + " of " + perk.max + ", x3 bonus at " + perk.max);
+      if (hasMaxBonus(perk) && have + 1 === perk.max) card.classList.add("finishes");
+      if (unlocks) card.classList.add("unlocks");
       card.title = "Press " + (i + 1);
       card.addEventListener("click", () => pickPerk(perk.id));
       box.appendChild(card);
@@ -2344,7 +2590,7 @@
     const choice = duel && duel.perkChoice;
     if (!choice || choice.theirs !== undefined) return;
     const isAllowed = typeof id === "string" && Object.keys(perksById).includes(id) &&
-      (currentPerks().theirs[id] || 0) < perksById[id].max;
+      canTake(currentPerks().theirs, perksById[id]);
     choice.theirs = isAllowed ? id : null;
     startIfBothPicked();
   }
@@ -2362,6 +2608,26 @@
   function closePerkScreen() {
     clearInterval(perkTimer);
     document.getElementById("perks").classList.add("hidden");
+  }
+
+  // The battle picks up exactly where the chess board was on the screen, then
+  // glides to its own place, so it never feels like a new screen
+  let boardPlace = null;
+  function rememberBoard() {
+    if (isOnBoard()) boardPlace = board.getBoundingClientRect();
+  }
+  function glideFromBoard() {
+    const place = arena.getBoundingClientRect();
+    const from = boardPlace;
+    boardPlace = null;
+    if (!from || from.width === 0 || lessMotion.matches || !arena.animate) return;
+    const x = from.left + from.width / 2 - place.left - place.width / 2;
+    const y = from.top + from.height / 2 - place.top - place.height / 2;
+    const onBoard = "translate(" + x + "px, " + y + "px) scale(" + from.width / place.width + ")";
+    arena.animate([{ transform: onBoard }, { transform: "none" }], { duration: GLIDE_TIME * 1000, easing: "ease-in-out" });
+    // No words or buttons until the fight starts
+    document.querySelectorAll("#duel > :not(#arena)").forEach(part =>
+      part.animate([{ opacity: 0 }, { opacity: 0, offset: 0.75 }, { opacity: 1 }], { duration: GLIDE_TIME * 1000 / 0.75 }));
   }
 
   // The middle of a chess square, in arena coordinates
@@ -2382,7 +2648,7 @@
                type: type, forward: colorOf(letter) === "white" ? -1 : 1, x: start.x, y: start.y,
                health: health, maxHealth: health, wait: 0.3, leap: null, hurt: 0,
                special: stats.specialWait * 0.4, // specials aren't ready right away
-               hits: 0, power: 0, ammo: stats.maxAmmo, reload: 0, fortress: 0,
+               hits: 0, power: stats.royal ? stats.powerTime : 0, noon: 0, ammo: stats.maxAmmo, reload: 0, fortress: 0,
                trail: 0, nextFire: 0, burned: 0, immune: 0, hitBy: null, rollWait: 0, rolling: 0,
                holding: false, charge: 0, wantsAttack: 0, wantsCharged: 0, pushX: 0, pushY: 0 };
     };
@@ -2408,8 +2674,7 @@
     return { underdog: underdog, fighters: attackerIndex === 0 ? [attacker, defender] : [defender, attacker],
              attackerIndex: attackerIndex, walls: walls, bolts: [], waves: [], fires: [], guards: [],
              events: [], eventCount: 0, knockout: 0, broken: [],
-             intro: underdog === null ? INTRO : UNDERDOG_INTRO,
-             time: -((underdog === null ? INTRO : UNDERDOG_INTRO) + COUNTDOWN), winner: null };
+             time: -GLIDE_TIME, winner: null };
   }
 
   // Keep a fighter on the board, and push them out of any piece they bump into
@@ -2503,6 +2768,7 @@
     const d = Math.SQRT1_2; // makes diagonal shots the same speed as straight ones
     const diagonals = [[d, d], [d, -d], [-d, d], [-d, -d]];
     if (fighter.type === "p") {
+      if (fighter.power > 0 && fighter.stats.royal) return [...straight, ...diagonals]; // Royal Blood
       const jabs = [[d, fighter.forward * d], [-d, fighter.forward * d]];
       return fighter.stats.sideJab ? [...jabs, [1, 0], [-1, 0]] : jabs; // the En Passant perk
     }
@@ -2533,6 +2799,7 @@
     if (attacker.power > 0) damage *= POWER_DAMAGE; // promoted squire
     if (fighter.fortress > 0) damage *= FORTRESS_DAMAGE;
     damage *= attacker.stats.might;
+    if (fight.underdog === 1 - index && fight.attackerIndex === 1 - index) damage *= CHALLENGER_DAMAGE[attacker.type];
     if (isCornered(attacker)) damage *= 1 + 0.2 * attacker.stats.rage;
     if (fightValues[fighter.type] > fightValues[attacker.type]) damage *= 1 + attacker.stats.slayer;
     fighter.health = Math.max(0, fighter.health - damage);
@@ -2633,7 +2900,8 @@
                        size: weapon.size * grow, damage: stats.damage * power, owner: index,
                        life: stats.range * reach / speed, bounces: stats.bounces, didBounce: false,
                        bank: stats.bank, push: stats.push, split: split,
-                       blast: blast * stats.blastSize, smash: smash });
+                       blast: blast * stats.blastSize, smash: smash,
+                       curve: !stats.homing ? 0 : me.type === "q" ? HOMING_CURVE * 0.4 : HOMING_CURVE });
   }
 
   function attack(fight, index) {
@@ -2654,7 +2922,8 @@
         const others = shotDirections(me).filter(([x, y]) => x !== closest[0] || y !== closest[1]);
         shoot(fight, index, others.reduce((a, b) => aim(b) > aim(a) ? b : a));
       }
-      me.ammo--;
+      if (me.noon > 0) me.wait *= 0.35; // High Noon: free, fast bullets
+      else me.ammo--;
       if (me.ammo === 0) me.reload = stats.reloadTime;
     } else {
       for (const direction of shotDirections(me)) shoot(fight, index, direction);
@@ -2738,9 +3007,18 @@
     } else if (me.type === "b") {   // Flame Trail
       me.trail = TRAIL_TIME;
       me.nextFire = 0;
+      if (me.stats.nova) { // Supernova
+        const d = Math.SQRT1_2;
+        me.volley = fight.eventCount;
+        for (const direction of [...straight, ...diagonal.map(([x, y]) => [x * d, y * d])]) shoot(fight, index, direction);
+      }
     } else if (me.type === "r") {   // Fortress
       me.fortress = me.stats.fortressTime;
       me.health = Math.min(me.maxHealth, me.health + me.stats.fortressHeal);
+      if (me.stats.siege) { // Siege Engine
+        me.volley = fight.eventCount;
+        for (const direction of straight) shoot(fight, index, direction, { grow: 1.7, smash: me.stats.smash });
+      }
     } else if (me.type === "q") {   // Shadow Dash: at the enemy, unless you're moving away
       let dx = enemy.x - me.x, dy = enemy.y - me.y;
       if (input.x * dx + input.y * dy < 0) { dx = input.x; dy = input.y; }
@@ -2786,6 +3064,15 @@
       addEvent(fight, "bullet", me.x, me.y);
       me.ammo = me.stats.maxAmmo;
       me.reload = 0;
+      if (me.stats.noon) me.noon = 2.5;
+    }
+    if (leap.kind === "dash" && me.stats.cuts) { // Thousand Cuts
+      me.volley = fight.eventCount;
+      for (const direction of shotDirections(me)) {
+        shoot(fight, index, direction);
+        shoot(fight, index, direction, { pace: 0.7 });
+      }
+      addEvent(fight, "dagger", me.x, me.y);
     }
   }
 
@@ -2809,7 +3096,7 @@
 
     const [white, black] = fight.fighters;
     if (fight.underdog !== null && fight.time >= SURVIVE_TIME && white.health > 0 && black.health > 0) {
-      fight.winner = fight.underdog; // they made it!
+      fight.winner = 1 - fight.attackerIndex; // time's up, so the defender is safe
       return;
     }
     if (white.health <= 0 || black.health <= 0 || fight.time >= FIGHT_LENGTH) {
@@ -2841,7 +3128,7 @@
 
   function stepFighter(fight, index, input, dt) {
     const me = fight.fighters[index];
-    for (const timer of ["wait", "hurt", "special", "power", "fortress", "trail", "rollWait", "rolling", "immune", "wantsAttack", "wantsCharged"]) {
+    for (const timer of ["wait", "hurt", "special", "power", "fortress", "trail", "rollWait", "rolling", "immune", "noon", "wantsAttack", "wantsCharged"]) {
       me[timer] = Math.max(0, me[timer] - dt);
     }
     if (me.reload > 0) {
@@ -2863,11 +3150,11 @@
     let speed = me.stats.speed;
     if (isCornered(me)) speed *= 1 + 0.15 * me.stats.rage;
     if (me.power > 0) speed *= POWER_SPEED;
-    if (fight.underdog === 1 - index) {
+    if (fight.underdog === 1 - index && fight.attackerIndex === index) { // chasing a weak defender
       speed = Math.max(speed, fight.fighters[1 - index].stats.speed * HUNTER_SPEED);
     }
     if (me.charge > 0.25) speed *= CHARGE_SLOW;
-    if (me.fortress > 0) speed = 0;
+    if (me.fortress > 0 && !me.stats.siege) speed = 0;
     Object.assign(me, settle(fight, {
       x: me.x + (input.x / length * speed + me.pushX) * dt,
       y: me.y + (input.y / length * speed + me.pushY) * dt
@@ -2933,7 +3220,27 @@
     }
   }
 
+  // The Homing Shots perk. A shot still leaves in a chess direction, but bends a
+  // little toward an enemy ahead of it. Each shot can only bend so far in total,
+  // so it turns near misses into hits and never chases anyone around.
+  const HOMING_CURVE = 0.12; // about 7 degrees
+  const HOMING_TURN = 0.4;   // how quickly it bends, in radians per second
+  const HOMING_SIGHT = 0.7;  // it only sees enemies within about 40 degrees
+  function curveBolt(fight, bolt, dt) {
+    const enemy = fight.fighters[1 - bolt.owner];
+    const heading = Math.atan2(bolt.vy, bolt.vx);
+    let off = Math.atan2(enemy.y - bolt.y, enemy.x - bolt.x) - heading;
+    off = Math.atan2(Math.sin(off), Math.cos(off)); // the short way around
+    if (Math.abs(off) > HOMING_SIGHT) return;
+    const turn = Math.sign(off) * Math.min(Math.abs(off), HOMING_TURN * dt, bolt.curve);
+    const speed = Math.hypot(bolt.vx, bolt.vy);
+    bolt.curve -= Math.abs(turn);
+    bolt.vx = Math.cos(heading + turn) * speed;
+    bolt.vy = Math.sin(heading + turn) * speed;
+  }
+
   function stepBolt(fight, bolt, dt) {
+    if (bolt.curve > 0) curveBolt(fight, bolt, dt);
     bolt.x += bolt.vx * dt;
     bolt.y += bolt.vy * dt;
     bolt.life -= dt;
@@ -3012,7 +3319,7 @@
                                            y: guard.y + dy / distance * GUARD_SPEED * dt }));
     } else if (guard.wait === 0) {
       guard.wait = 0.8;
-      hit(fight, 1 - guard.owner, GUARD_DAMAGE);
+      hit(fight, 1 - guard.owner, fight.fighters[guard.owner].stats.guardDamage);
     }
     return guard.life > 0;
   }
@@ -3100,7 +3407,7 @@
         const length = Math.hypot(x, y) || 1;
         const spot = settle(fight, { x: me.x + x / length * stats.speed * 0.3,
                                      y: me.y + y / length * stats.speed * 0.3 });
-        const isUnderdog = fight.underdog === index;
+        const isUnderdog = fight.underdog === index && fight.attackerIndex !== index;
         let score = Math.random() * 0.8 - Math.hypot(goal.x - spot.x, goal.y - spot.y) / (isUnderdog ? 90 : 40);
         // An underdog would rather keep its distance
         if (isUnderdog) score += Math.min(350, Math.hypot(enemy.x - spot.x, enemy.y - spot.y)) / 60;
@@ -3154,8 +3461,7 @@
   }
 
   // ----- Explaining the underdog rule -----
-  // The first time you're the underdog, and the first time you're chasing one,
-  // the opening stops so you can read it. Your browser remembers what you've seen.
+  // The first time you play each side of a lopsided fight, a still screen explains it. Your browser remembers what you've seen.
 
   function seenLessons() {
     try {
@@ -3166,20 +3472,54 @@
   }
   const seenThisVisit = {}; // used if the browser won't save
 
+  // What you need to do in a lopsided fight:
+  //   underdog:   you're weaker and defending, so survive
+  //   challenger: you're weaker and attacking, so win by knockout
+  //   hunter:     you're stronger and attacking, so catch them in time
+  //   guardian:   you're stronger and defending, so hold them off
   function lessonName(fight) {
     if (fight.underdog === null) return null;
-    return fight.underdog === (myColor === "white" ? 0 : 1) ? "underdog" : "hunter";
+    const myIndex = myColor === "white" ? 0 : 1;
+    const isAttacker = fight.attackerIndex === myIndex;
+    if (fight.underdog === myIndex) return isAttacker ? "challenger" : "underdog";
+    return isAttacker ? "hunter" : "guardian";
+  }
+
+  // The words for each of those. Queens are "her", kings "him", the rest "it"
+  function roleText(fight) {
+    const them = pieceNames[fight.fighters[myColor === "white" ? 1 : 0].type];
+    const it = them === "queen" ? "her" : them === "king" ? "him" : "it";
+    return {
+      underdog:   { word: "RUN!", rule: "You're the underdog! Survive " + SURVIVE_TIME + " seconds to win.",
+                    tip: "You don't need to knock them out. Dodge, hide and run!", timer: "Survive: " },
+      challenger: { word: "FIGHT!", rule: "Knock out the " + them + " and you take " + it + "!",
+                    tip: "You hit harder, but only have " + SURVIVE_TIME + " seconds.", timer: "Knock them out: " },
+      hunter:     { word: "HUNT!", rule: "Win within " + SURVIVE_TIME + " seconds, or they escape!",
+                    tip: "Knock them out in time. You run a little faster.", timer: "They escape in: " },
+      guardian:   { word: "HOLD!", rule: "Hold them off for " + SURVIVE_TIME + " seconds to win.",
+                    tip: "Don't get knocked out. They hit harder than usual!", timer: "Hold on: " }
+    }[lessonName(fight)];
   }
 
   function startLesson() {
     const name = lessonName(duel.fight);
     duel.reading = name !== null && !seenLessons()[name];
     duel.readFor = 0;
+    duel.showChart = false; // the piece values come after the first click
     document.getElementById("duel").classList.toggle("reading", duel.reading);
     document.getElementById("lesson-continue").classList.toggle("hidden", !duel.reading);
     document.getElementById("lesson-continue").classList.add("waiting");
     if (duel.reading) send({ type: "lesson", reading: true });
     updateVolume();
+  }
+
+  // The first click brings up the piece values, and the second starts the fight
+  function continueLesson() {
+    if (!duel || !duel.reading) return;
+    if (duel.showChart) return finishLesson();
+    duel.showChart = true;
+    duel.readFor = 0;
+    document.getElementById("lesson-continue").classList.add("waiting");
   }
 
   function finishLesson() {
@@ -3201,10 +3541,15 @@
     return duel !== null && duel.reading === true && duel.youWon === null;
   }
 
-  // The opening stops here, just before the countdown
-  const LESSON_POINT = -(COUNTDOWN + 0.3);
-  function isAtLesson(fight) {
-    return fight.time >= LESSON_POINT && fight.time < -COUNTDOWN;
+  // The rule comes up after the view has glided in, right before the fight starts
+  function isShowingLesson(fight) {
+    return isReading() && fight.time >= -0.05;
+  }
+  // The fight can't start while someone is reading. Your opponent's message takes
+  // a moment to arrive, so it still counts just after the start
+  function isWaitingToRead(fight) {
+    if (isShowingLesson(fight)) return true;
+    return fight.time >= -0.05 && fight.time < 1 && opponentReading && opponentReadFor < 30;
   }
 
   // Which way you're pressing, as { x, y }
@@ -3241,7 +3586,7 @@
   }
 
   window.addEventListener("keydown", event => {
-    if (!isFighting() || (!["Space", "KeyE", "KeyQ"].includes(event.code) && !moveKeys[event.code])) return;
+    if (pauseBox.open || !isFighting() || (!["Space", "KeyE", "KeyQ"].includes(event.code) && !moveKeys[event.code])) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return; // leave browser shortcuts alone
     event.preventDefault(); // stop the page from scrolling
     if (event.code === "Space" && !event.repeat) attackTapped = true;
@@ -3254,7 +3599,7 @@
 
   // ----- Drawing -----
   const arena = document.getElementById("arena");
-  const pen = arena.getContext("2d");
+  let pen = arena.getContext("2d"); // what everything is drawn with
   const pieceFont = '"Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif';
 
   function drawPiece(type, isWhite, x, y, size, outline, color) {
@@ -3290,23 +3635,20 @@
     pen.restore();
   }
 
-  // Lines that show where an attack would go: faint gold for yours, and red as a
-  // warning when your enemy is charging a heavy attack
-  function drawAttackLines(fight, index, toX, toY, zoom, warning) {
+  // Faint gold lines that show where your attack would go
+  function drawAttackLines(fight, index, toX, toY, zoom) {
     const me = fight.fighters[index];
     if (me.leap) return;
-    // Warnings get brighter and thicker as the attack gets closer
-    const full = Math.min(1, me.charge / me.stats.chargeTime);
-    pen.strokeStyle = warning ? "rgba(255, 60, 40, " + (0.25 + 0.6 * full) + ")" : "rgba(240, 194, 75, 0.55)";
-    pen.lineWidth = warning ? 4 + 7 * full : 4;
+    pen.strokeStyle = "rgba(240, 194, 75, 0.55)";
+    pen.lineWidth = 4;
     pen.beginPath();
     const enemy = fight.fighters[1 - index];
-    if (me.type === "n" && specialReady(me) && !warning) { // where Trick Leap would land
+    if (me.type === "n" && specialReady(me)) { // where Trick Leap would land
       const landing = knightLanding(me, enemy, currentDirection());
       pen.arc(toX(landing.x), toY(landing.y), 18, 0, Math.PI * 2);
     }
     if (me.type === "k") {
-      pen.arc(toX(me.x), toY(me.y), me.stats.range * (warning ? 1.5 : 1) * zoom, 0, Math.PI * 2);
+      pen.arc(toX(me.x), toY(me.y), me.stats.range * zoom, 0, Math.PI * 2);
     } else {
       const size = weapons[me.stats.weapon].size;
       // The gunman fires one bullet, and everyone else fires in every direction
@@ -3314,7 +3656,7 @@
       const isSingle = me.type === "n" || (me.charge > 0.25 && (me.type === "b" || me.type === "r"));
       const lines = isSingle ? [gunDirection(me, enemy)] : shotDirections(me);
       for (const [dx, dy] of lines) {
-        const range = me.stats.range * (warning && me.type === "p" ? 1.7 : 1);
+        const range = me.stats.range;
         const start = 26 / zoom; // begin outside your own ring
         const length = Math.max(start, shotLength(fight, me, dx, dy, range, size));
         pen.moveTo(toX(me.x + dx * start), toY(me.y + dy * start));
@@ -3337,6 +3679,304 @@
       }
     }
     pen.stroke();
+  }
+
+  // ---------- An attack that leads to a battle ----------
+  // The attacker jumps into the piece it wants to capture, and that piece pushes it
+  // back. It happens on the real chess board, so nothing else on the screen changes.
+
+  const JUMP_TIME = 0.32;  // seconds in the air
+  const PUSH_TIME = 0.42;  // being pushed back to its own square
+  const JUMP_REST = 0.2;   // a short pause before the view glides in
+  let jumping = null;       // { from, target, goAhead, time, last } while it's playing
+
+  function playAttack(from, to, goAhead) {
+    // In en passant, the piece being attacked isn't on the square being moved to
+    const target = position[to.row][to.col] !== "" ? to : { row: from.row, col: to.col };
+    confirmBox.close(); // in case the computer attacks while it is open
+    clearSelection();
+    drawBoard();
+    jumping = { from: from, target: target, goAhead: goAhead, time: 0, last: performance.now(), hasHit: false };
+    requestAnimationFrame(stepJump);
+  }
+
+  function stepJump(now) {
+    if (!jumping) return;
+    if (!isOnBoard()) jumping.last = now; // wait while you're on another screen
+    jumping.time += Math.min(0.1, Math.max(0, now - jumping.last) / 1000);
+    jumping.last = now;
+    if (!jumping.hasHit && jumping.time >= JUMP_TIME) {
+      jumping.hasHit = true;
+      playSound("capture");
+    }
+    if (jumping.time >= JUMP_TIME + PUSH_TIME + JUMP_REST) {
+      const { goAhead } = jumping;
+      jumping = null;
+      tickClock();
+      drawBoard();
+      goAhead();
+      releaseMessages();
+      return;
+    }
+    moveAttackers();
+    drawSurprise();
+    requestAnimationFrame(stepJump);
+  }
+
+  // A small "!" pops up over the piece that was hit, then fades before the zoom
+  function drawSurprise() {
+    const since = jumping.time - JUMP_TIME;
+    if (since < 0) return;
+    let mark = document.getElementById("surprise");
+    if (!mark) {
+      mark = document.createElement("span");
+      mark.id = "surprise";
+      mark.textContent = "!";
+      mark.setAttribute("aria-hidden", "true");
+      const { row, col } = jumping.target;
+      mark.style.left = ((myColor === "white" ? col : 7 - col) + 0.5) * 12.5 + "%";
+      mark.style.top = (myColor === "white" ? row : 7 - row) * 12.5 + "%";
+      board.appendChild(mark);
+    }
+    const shown = lessMotion.matches ? 1 : popIn(clamp01(since / 0.16));
+    const { x, y } = jumping.nudge || { x: 0, y: 0 }; // stay above the piece as it moves
+    mark.style.transform = "translate(" + x + "px, " + y + "px) translate(-50%, " + (-52 - 8 * shown) + "%) scale(" + shown + ")";
+    mark.style.opacity = clamp01((PUSH_TIME + JUMP_REST - since) / 0.12);
+  }
+
+  // Slide the two pieces to where they should be right now. Everything is measured
+  // in squares.
+  function moveAttackers() {
+    if (lessMotion.matches) return; // the wait is the same length, so online players stay in step
+    const { from, target, time } = jumping;
+    const flip = myColor === "white" ? 1 : -1;
+    const across = (target.col - from.col) * flip, down = (target.row - from.row) * flip;
+    const length = Math.hypot(across, down);
+    const reach = length - 0.5; // it lands on the edge of the other piece's square
+    const jump = clamp01(time / JUMP_TIME), push = clamp01((time - JUMP_TIME) / PUSH_TIME);
+
+    let along = reach * easeInOut(jump);
+    let lift = Math.sin(jump * Math.PI);
+    let shove = 0;
+    if (push > 0) {
+      // The defender gives a little, then shoves forward and settles back
+      shove = push < 0.2 ? 0.1 * Math.sin(push / 0.2 * Math.PI) : -0.22 * Math.sin((push - 0.2) / 0.8 * Math.PI);
+      const thrown = clamp01((push - 0.2) / 0.8);
+      along = reach * Math.pow(1 - thrown, 2.5) + (push < 0.2 ? shove : 0);
+      lift = 0;
+    }
+    const place = (sq, amount, height) => {
+      const square = board.querySelector('[data-name="' + files[sq.col] + (8 - sq.row) + '"]');
+      const piece = square && square.querySelector(".piece");
+      if (!piece) return;
+      const size = board.clientWidth / 8;
+      const x = across / length * amount * size, y = down / length * amount * size - height * size * 0.3;
+      if (sq === target) jumping.nudge = { x: x, y: y };
+      square.style.zIndex = sq === from ? 5 : 4;
+      piece.style.transform = "translate(" + x + "px, " + y + "px) scale(" + (1 + height * 0.14) + ")";
+      piece.style.filter = height > 0.02 ? "drop-shadow(0 " + height * size * 0.22 + "px 3px rgba(0, 0, 0, 0.35))" : "";
+    };
+    place(target, shove, 0);
+    place(from, along, lift);
+  }
+
+  // ---------- When a pawn takes a queen ----------
+  // Winning that battle is the biggest upset in the game, so it gets its own scene
+  // on the chess board, with its own music. Click to skip it.
+
+  const CINEMA_TIME = 5.2;
+  const CINEMA_HIT = 1.9; // when the pawn lands
+  let cinema = null;      // { from, to, color, start, goAhead } while it's playing
+
+  function isShowing() {
+    return jumping !== null || cinema !== null;
+  }
+
+  function playQueenFall(from, to, goAhead) {
+    const canvas = document.createElement("canvas");
+    canvas.id = "cinema";
+    cinema = { from: from, to: to, goAhead: goAhead, canvas: canvas, time: 0, last: performance.now(), hasHit: false,
+               pawnIsWhite: colorOf(position[from.row][from.col]) === "white",
+               shards: Array.from({ length: 26 }, (_, i) => ({
+                 angle: i / 26 * Math.PI * 2 + Math.random() * 0.3, speed: 90 + Math.random() * 260,
+                 size: 7 + Math.random() * 15, spin: (Math.random() - 0.5) * 16 })) };
+    canvas.addEventListener("click", finishQueenFall);
+    clearSelection();
+    drawBoard();
+    requestAnimationFrame(stepCinema);
+  }
+
+  function stepCinema(now) {
+    if (!cinema) return;
+    if (!isOnBoard()) cinema.last = now; // paused while you're on another screen
+    const dt = Math.min(0.1, (now - cinema.last) / 1000);
+    cinema.last = now;
+    cinema.time += dt;
+    if (!cinema.hasHit && cinema.time >= CINEMA_HIT) {
+      cinema.hasHit = true;
+      playSound("knockout");
+    }
+    if (cinema.time >= CINEMA_TIME) return finishQueenFall();
+    drawCinema();
+    requestAnimationFrame(stepCinema);
+  }
+
+  function finishQueenFall() {
+    if (!cinema) return;
+    const { goAhead } = cinema;
+    cinema = null;
+    drawBoard();
+    goAhead();
+    releaseMessages();
+  }
+
+  function drawCinema() {
+    const { canvas, from, to, time: t, shards, pawnIsWhite } = cinema;
+    const pixels = Math.round((board.clientWidth || 480) * (window.devicePixelRatio || 1));
+    if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
+    const arenaPen = pen;
+    pen = canvas.getContext("2d"); // borrow the battle's drawing tools
+    pen.setTransform(pixels / 480, 0, 0, pixels / 480, 0, 0);
+    pen.clearRect(0, 0, 480, 480);
+
+    const between = (start, end) => clamp01((t - start) / (end - start));
+    const still = lessMotion.matches;
+    const place = sq => myColor === "white" ? { x: sq.col * 60 + 30, y: sq.row * 60 + 30 }
+                                            : { x: 450 - sq.col * 60, y: 450 - sq.row * 60 };
+    const start = place(from), end = place(to);
+    const sinceHit = t - CINEMA_HIT;
+    const leaving = 1 - between(CINEMA_TIME - 0.4, CINEMA_TIME);
+    pen.save();
+    if (!still && sinceHit > 0 && sinceHit < 0.7) {
+      const shake = 26 * (1 - sinceHit / 0.7);
+      pen.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    }
+
+    // The board goes dark, except for a spotlight that follows the pawn
+    const leap = easeInOut(between(1.25, CINEMA_HIT));
+    const x = start.x + (end.x - start.x) * leap;
+    const y = start.y + (end.y - start.y) * leap - Math.sin(leap * Math.PI) * 130;
+    const light = pen.createRadialGradient(x, Math.max(y, 0), 20, x, Math.max(y, 0), 210);
+    light.addColorStop(0, "rgba(30, 16, 0, 0.35)");
+    light.addColorStop(1, "rgba(8, 5, 2, 0.93)");
+    pen.globalAlpha = between(0, 0.5) * leaving;
+    pen.fillStyle = light;
+    pen.fillRect(-30, -30, 540, 540);
+
+    // Golden rays turn behind the winner
+    if (sinceHit > 0) {
+      pen.save();
+      pen.translate(end.x, end.y);
+      pen.rotate(still ? 0 : t * 0.5);
+      pen.globalAlpha = 0.4 * between(CINEMA_HIT, CINEMA_HIT + 0.6) * leaving;
+      pen.fillStyle = "#f0c24b";
+      for (let i = 0; i < 12; i++) {
+        pen.rotate(Math.PI / 6);
+        pen.beginPath();
+        pen.moveTo(0, 0);
+        pen.lineTo(-38, -700);
+        pen.lineTo(38, -700);
+        pen.fill();
+      }
+      pen.restore();
+    }
+    pen.globalAlpha = leaving;
+
+    // The queen shakes with fear, then shatters
+    if (sinceHit < 0) {
+      const fear = still ? 0 : Math.sin(t * 60) * 3 * between(0.7, 1.3);
+      drawPiece("q", !pawnIsWhite, end.x + fear, end.y, 56, 3);
+    } else {
+      for (const shard of shards) {
+        const age = Math.min(sinceHit, 1.6);
+        pen.save();
+        pen.globalAlpha = Math.max(0, 1 - age / 1.6) * leaving;
+        pen.translate(end.x + Math.cos(shard.angle) * shard.speed * age,
+                      end.y + Math.sin(shard.angle) * shard.speed * age + 130 * age * age);
+        pen.rotate(shard.spin * age);
+        pen.fillStyle = pawnIsWhite ? "#1b1b1b" : "#ffffff";
+        pen.strokeStyle = pawnIsWhite ? "#ecead8" : "#1b1b1b";
+        pen.lineWidth = 1.5;
+        pen.beginPath();
+        pen.moveTo(-shard.size, shard.size * 0.6);
+        pen.lineTo(shard.size * 0.3, -shard.size);
+        pen.lineTo(shard.size, shard.size * 0.5);
+        pen.closePath();
+        pen.fill();
+        pen.stroke();
+        pen.restore();
+      }
+      for (const delay of [0, 0.14, 0.3]) { // shockwaves
+        const age = sinceHit - delay;
+        if (age < 0 || age > 0.8) continue;
+        pen.globalAlpha = (1 - age / 0.8) * leaving;
+        pen.strokeStyle = "#ffe27a";
+        pen.lineWidth = 9 * (1 - age / 0.8) + 1;
+        pen.beginPath();
+        pen.arc(end.x, end.y, 20 + age * 420, 0, Math.PI * 2);
+        pen.stroke();
+      }
+      pen.globalAlpha = leaving;
+    }
+
+    // The pawn gathers its courage, leaps, and lands where the queen stood
+    const courage = between(0.4, 1.2) * (1 - between(CINEMA_HIT, CINEMA_HIT + 0.2));
+    const glow = Math.max(courage, between(CINEMA_HIT, CINEMA_HIT + 0.3));
+    pen.globalAlpha = 0.55 * glow * leaving;
+    pen.fillStyle = "#f0c24b";
+    pen.beginPath();
+    pen.arc(x, y, 44 + 10 * Math.sin(t * 9), 0, Math.PI * 2);
+    pen.fill();
+    pen.globalAlpha = leaving;
+    const tremble = still ? 0 : Math.sin(t * 50) * 2 * courage * (1 - leap);
+    const size = 46 + 34 * Math.sin(leap * Math.PI) + 26 * between(CINEMA_HIT, CINEMA_HIT + 0.35);
+    drawPiece("p", pawnIsWhite, x + tremble, y, size, size / 18);
+    drawGear("p", x + tremble, y, size, Math.atan2(end.y - start.y, end.x - start.x));
+
+    // Her crown drops onto its head
+    const drop = popIn(between(CINEMA_HIT + 0.7, CINEMA_HIT + 1.15));
+    if (drop > 0) {
+      pen.save();
+      pen.translate(end.x, end.y - 44 - (1 - drop) * 170);
+      pen.fillStyle = "#f0c24b";
+      pen.strokeStyle = "#141a17";
+      pen.lineWidth = 2.5;
+      pen.lineJoin = "round";
+      pen.beginPath();
+      [[-19, 9], [-23, -13], [-10, -2], [0, -19], [10, -2], [23, -13], [19, 9]].forEach(([px, py], i) =>
+        i === 0 ? pen.moveTo(px, py) : pen.lineTo(px, py));
+      pen.closePath();
+      pen.fill();
+      pen.stroke();
+      pen.restore();
+    }
+    pen.restore();
+
+    // The headline goes in whichever half of the board has more room
+    const mine = pawnIsWhite === (myColor === "white");
+    const stamp = popIn(between(CINEMA_HIT + 0.35, CINEMA_HIT + 0.7));
+    if (stamp > 0) {
+      pen.save();
+      pen.globalAlpha = leaving;
+      pen.translate(240, end.y < 240 ? 366 : 92);
+      pen.scale(stamp, stamp);
+      pen.lineJoin = "round";
+      pen.strokeStyle = "#141a17";
+      pen.lineWidth = 10;
+      const headline = mine ? "QUEEN SLAIN!" : "YOUR QUEEN FELL!";
+      pen.font = "bold " + (mine ? 56 : 44) + "px Arial, sans-serif";
+      pen.textAlign = "center";
+      pen.textBaseline = "middle";
+      pen.strokeText(headline, 0, 0);
+      writeCentered(headline, 0, mine ? 56 : 44, mine ? "#f0c24b" : "#ff6a4d", 0);
+      pen.lineWidth = 6;
+      pen.font = "bold 20px Arial, sans-serif";
+      const caption = mine ? "Your pawn did the impossible" : "Brought down by a single pawn";
+      pen.strokeText(caption, 0, 44);
+      writeCentered(caption, 44, 20, "#ffffff", 0);
+      pen.restore();
+    }
+    pen = arenaPen;
   }
 
   // ----- Costumes -----
@@ -3569,15 +4209,7 @@
       showEvent(fight, event);
     }
 
-    // The opening animation's sounds, then 3, 2, 1, go
-    const passed = moment => effects.lastTime < moment && fight.time >= moment;
-    if (effects.lastTime > -99) {
-      for (const [moment, sound] of introSounds[introKind(fight)]) {
-        if (passed(moment - COUNTDOWN - fight.intro)) playSound(sound);
-      }
-      for (const moment of [-3, -2, -1]) if (passed(moment)) playSound("count");
-      if (passed(0)) playSound("go");
-    }
+    if (effects.lastTime > -99 && effects.lastTime < 0 && fight.time >= 0) playSound("go");
     effects.lastTime = fight.time;
 
     effects.shake *= Math.exp(-9 * dt);
@@ -3614,54 +4246,11 @@
     pen.globalAlpha = 1;
   }
 
-  // ----- Opening animations -----
-  // Balanced fights show the two pieces clashing. In lopsided fights, each player
-  // sees their own version: the underdog is told to run, and the other to hunt.
-
-  function introKind(fight) {
-    if (fight.underdog === null) return "balanced";
-    return lessonName(fight); // "underdog" or "hunter"
-  }
-
-  // Which sounds play, and how many seconds in
-  const introSounds = {
-    balanced: [[0.05, "dash"], [1.05, "roll"], [1.25, "clash"]],
-    // A heart beating faster and faster while something huge gets closer
-    underdog: [[0.15, "heartbeat"], [0.5, "stomp"], [0.75, "heartbeat"], [1.0, "stomp"], [1.2, "heartbeat"],
-               [1.5, "stomp"], [1.56, "heartbeat"], [1.7, "runAway"], [1.86, "heartbeat"], [2.1, "heartbeat"],
-               [2.32, "heartbeat"], [2.52, "heartbeat"]],
-    // War drums, then locking on to the target
-    hunter: [[0.1, "drum"], [0.5, "drum"], [0.7, "drum"], [0.9, "lockOn"], [1.0, "drum"], [1.15, "lockOn"],
-             [1.35, "lockOn"], [1.5, "drum"], [1.55, "horn"], [1.75, "drum"], [2.0, "drum"], [2.2, "drum"], [2.4, "drum"]]
-  };
-
+  // ----- The first-time screen -----
   const clamp01 = value => Math.max(0, Math.min(1, value));
   const easeInOut = value => value * value * (3 - 2 * value);
   // Pops past full size and settles back, like a stamp
   const popIn = value => value <= 0 ? 0 : value >= 1 ? 1 : 1 + 2.7 * Math.pow(value - 1, 3) + 1.7 * Math.pow(value - 1, 2);
-
-  function drawIntro(fight) {
-    const kind = introKind(fight);
-    // Some people turn animations off, so they get a still picture
-    const t = lessMotion.matches ? fight.intro - 0.6 : fight.time + COUNTDOWN + fight.intro;
-    const between = (start, end) => clamp01((t - start) / (end - start));
-
-    pen.save();
-    if (kind === "balanced") drawClashIntro(fight, t, between);
-    else if (kind === "underdog") drawRunIntro(fight, t, between);
-    else drawHuntIntro(fight, t, between);
-    pen.restore();
-
-    // Who is attacking what, at the top of every opening
-    const myIndex = myColor === "white" ? 0 : 1;
-    const theirs = online ? "your opponent's " : "the computer's ";
-    const nameOf = index => (index === myIndex ? "your " : theirs) + pieceNames[fight.fighters[index].type];
-    const line = nameOf(fight.attackerIndex) + " attacks " + nameOf(1 - fight.attackerIndex);
-    pen.globalAlpha = between(0.1, 0.35);
-    writeCentered(line[0].toUpperCase() + line.slice(1), 34, 18, "#ffffff");
-    pen.globalAlpha = 1;
-    if (isReading() && isAtLesson(fight)) drawValueChart(fight, lessMotion.matches ? 1 : clamp01(duel.readFor / 0.4));
-  }
 
   // Shown only while the rule is being explained: what each piece is worth in a
   // battle, with the two fighters lit up so the gap between them is easy to see
@@ -3736,164 +4325,31 @@
     pen.fillRect(-20, -20, VIEW + 40, VIEW + 40);
   }
 
-  function shakeScreen(amount) {
-    if (lessMotion.matches || amount <= 0) return;
-    pen.translate((Math.random() - 0.5) * amount, (Math.random() - 0.5) * amount);
-  }
-
-  // The class name, and the rule for lopsided fights
-  function drawIntroNames(fight, alpha, leftIndex, y) {
+  // The first time you play each side of a lopsided fight, a still picture
+  // explains the rule. The next page is the value chart.
+  function drawLesson(fight) {
     const myIndex = myColor === "white" ? 0 : 1;
-    pen.globalAlpha = alpha;
-    [leftIndex, 1 - leftIndex].forEach((index, side) => {
-      writeCentered(classes[fight.fighters[index].type].name.toUpperCase(), y, 23,
-                    index === myIndex ? "#f0c24b" : "#ff8a73", side === 0 ? 125 : 355);
-    });
-    pen.globalAlpha = 1;
-  }
+    const { word, rule, tip } = roleText(fight);
+    const [inner, outer, color] = {
+      underdog: ["#14616b", "#04181d", "#8ff3f7"], challenger: ["#8a5a12", "#1f1003", "#ffc24b"],
+      hunter: ["#a3301a", "#260705", "#ffe27a"], guardian: ["#2f5f8f", "#081523", "#cfe6ff"]
+    }[lessonName(fight)];
+    fillBackground(inner, outer);
 
-  function drawIntroRule(rule, tip, color, alpha) {
-    pen.globalAlpha = alpha;
+    const theirs = online ? "your opponent's " : "the computer's ";
+    const nameOf = index => (index === myIndex ? "your " : theirs) + pieceNames[fight.fighters[index].type];
+    const line = nameOf(fight.attackerIndex) + " attacks " + nameOf(1 - fight.attackerIndex);
+    writeCentered(line[0].toUpperCase() + line.slice(1), 34, 18, "#ffffff");
+
+    // The bigger piece is drawn bigger
+    const mySize = fight.underdog === myIndex ? 90 : 190, theirSize = fight.underdog === myIndex ? 190 : 90;
+    drawActor(fight, 1 - myIndex, 345, 290 - theirSize * 0.4, theirSize, Math.PI);
+    drawActor(fight, myIndex, 135, 290 - mySize * 0.4, mySize, 0);
+
+    writeCentered(word, 374, 58, color);
     writeCentered(rule, 418, 19, "#ffffff");
-    if (isReading()) writeCentered(tip, 446, 16, color);
-    else if (opponentReading) writeCentered("Waiting for your opponent to read this...", 446, 16, color);
-    pen.globalAlpha = 1;
-  }
-
-  // Balanced: both pieces charge at the same time and crash together in the middle
-  function drawClashIntro(fight, t, between) {
-    const sinceHit = t - 1.25;
-    const isHit = sinceHit > 0 && sinceHit < 0.5;
-    fillBackground("#3d4c45", "#1d2622");
-    shakeScreen(isHit ? 22 * (1 - sinceHit / 0.5) : 0);
-
-    const arrive = 1 - easeInOut(between(0, 0.45));
-    const charge = between(1.05, 1.25) - 0.75 * easeInOut(between(1.3, 1.65));
-    const windUp = between(0.75, 1.0) * (1 - between(1.05, 1.15)); // lean back before charging
-
-    if (isHit) {
-      pen.strokeStyle = "#ffe27a";
-      pen.lineWidth = 6;
-      pen.globalAlpha = 1 - sinceHit / 0.5;
-      for (let i = 0; i < 16; i++) {
-        const angle = i / 16 * Math.PI * 2;
-        const inner = 30 + sinceHit * 220, outer = inner + 40;
-        pen.beginPath();
-        pen.moveTo(VIEW / 2 + Math.cos(angle) * inner, 210 + Math.sin(angle) * inner);
-        pen.lineTo(VIEW / 2 + Math.cos(angle) * outer, 210 + Math.sin(angle) * outer);
-        pen.stroke();
-      }
-      pen.globalAlpha = 1;
-    }
-    const left = fight.attackerIndex;
-    drawActor(fight, 1 - left, 365 + arrive * 260 - charge * 80 + windUp * 22, 210, 130, Math.PI, windUp * 0.18);
-    drawActor(fight, left, 115 - arrive * 260 + charge * 80 - windUp * 22, 210, 130, 0, -windUp * 0.18);
-    drawIntroNames(fight, between(0.35, 0.6), left, 335);
-    pen.globalAlpha = between(1.25, 1.35);
-    writeCentered("VS", 335, 30, "#ffffff");
-    pen.globalAlpha = 1;
-  }
-
-  // Underdog: cold colors. A huge enemy stomps closer, and your piece bolts
-  function drawRunIntro(fight, t, between) {
-    const myIndex = myColor === "white" ? 0 : 1;
-    const stomps = [0.5, 1.0, 1.5];
-    const sinceStomp = Math.min(...stomps.map(s => t >= s ? t - s : 9));
-    fillBackground("#14616b", "#04181d");
-    shakeScreen(sinceStomp < 0.25 ? 16 * (1 - sinceStomp / 0.25) : 0);
-
-    // Each stomp brings it closer and makes it bigger
-    const steps = stomps.reduce((sum, s) => sum + easeInOut(between(s - 0.14, s)), 0);
-    const hop = stomps.reduce((sum, s) => sum + Math.sin(between(s - 0.28, s) * Math.PI), 0) * 26;
-    pen.fillStyle = "rgba(0, 0, 0, 0.45)"; // its shadow falls over you
-    pen.beginPath();
-    pen.ellipse(385 - steps * 28, 322, 90 + steps * 42, 20, 0, 0, Math.PI * 2);
-    pen.fill();
-    drawActor(fight, 1 - myIndex, 430 - steps * 28, 215 - hop, 170 + steps * 34, Math.PI, -0.06 * steps);
-
-    // Your piece trembles, then runs for it
-    const run = easeInOut(between(1.65, 2.05));
-    const isRunning = t > 1.65;
-    const tremble = isRunning || lessMotion.matches ? 0 : Math.sin(t * 70) * 2.5;
-    const bounce = isRunning ? Math.abs(Math.sin(t * 17)) * 12 : 0;
-    const x = 200 - run * 112;
-    if (isRunning) {
-      pen.strokeStyle = "#8ff3f7";
-      pen.lineCap = "round";
-      for (let i = 0; i < 6; i++) { // speed lines behind it
-        const flow = (t * 3 + i * 0.37) % 1;
-        pen.globalAlpha = 0.9 * (1 - flow);
-        pen.lineWidth = 4;
-        pen.beginPath();
-        pen.moveTo(x + 48 + flow * 90, 262 + i * 12);
-        pen.lineTo(x + 84 + flow * 120, 262 + i * 12);
-        pen.stroke();
-      }
-      pen.globalAlpha = 1;
-    }
-    drawActor(fight, myIndex, x + tremble, 290 - bounce, 78, isRunning ? Math.PI : 0, isRunning ? -0.24 : 0);
-
-    const pop = popIn(between(1.65, 1.95));
-    if (pop > 0) {
-      pen.save();
-      pen.translate(VIEW / 2, 374);
-      pen.scale(pop, pop);
-      writeCentered("RUN!", 0, 58, "#8ff3f7", 0);
-      pen.restore();
-    }
-    drawIntroRule("You're the underdog! Survive " + SURVIVE_TIME + " seconds to win.",
-                  "You don't need to knock them out. Dodge, hide and run!", "#8ff3f7", between(0.3, 0.6));
-  }
-
-  // Hunter: hot colors. Your piece looms large, and a target locks on to the prey
-  function drawHuntIntro(fight, t, between) {
-    const myIndex = myColor === "white" ? 0 : 1;
-    const locked = t > 1.35;
-    fillBackground("#a3301a", "#260705");
-    shakeScreen(t > 1.5 && t < 1.8 ? 14 * (1 - (t - 1.5) / 0.3) : 0);
-
-    const arrive = 1 - easeInOut(between(0, 0.4));
-    const lunge = easeInOut(between(1.5, 1.7));
-    const beat = Math.abs(Math.sin(t * Math.PI * 2.5)) * 6; // moves with the drums
-    drawActor(fight, myIndex, 130 - arrive * 260 + lunge * 46, 205 - beat, 200 + lunge * 26, 0, 0.1 * lunge);
-
-    // The prey has nowhere to go
-    const tremble = lessMotion.matches ? 0 : Math.sin(t * 75) * 3;
-    const preyX = 385, preyY = 250;
-    drawActor(fight, 1 - myIndex, preyX + tremble, preyY, 78, Math.PI);
-
-    // The target closes in, then snaps shut
-    const close = easeInOut(between(0.55, 1.35));
-    const radius = 170 - close * 112;
-    pen.globalAlpha = between(0.5, 0.7);
-    pen.strokeStyle = locked ? "#ffe27a" : "#ffffff";
-    pen.lineWidth = locked ? 7 : 4;
-    pen.save();
-    pen.translate(preyX, preyY);
-    pen.rotate((1 - close) * 2.4);
-    pen.beginPath();
-    pen.arc(0, 0, radius, 0, Math.PI * 2);
-    pen.stroke();
-    for (let i = 0; i < 4; i++) {
-      pen.rotate(Math.PI / 2);
-      pen.beginPath();
-      pen.moveTo(radius - 16, 0);
-      pen.lineTo(radius + 18, 0);
-      pen.stroke();
-    }
-    pen.restore();
-    pen.globalAlpha = 1;
-
-    const pop = popIn(between(1.5, 1.8));
-    if (pop > 0) {
-      pen.save();
-      pen.translate(VIEW / 2, 374);
-      pen.scale(pop, pop);
-      writeCentered("HUNT!", 0, 58, "#ffe27a", 0);
-      pen.restore();
-    }
-    drawIntroRule("Win within " + SURVIVE_TIME + " seconds, or they escape!",
-                  "Knock them out in time. You run a little faster.", "#ffe27a", between(0.3, 0.6));
+    writeCentered(tip, 446, 16, color);
+    if (duel.showChart) drawValueChart(fight, 1);
   }
 
   function drawFight(fight) {
@@ -3902,16 +4358,16 @@
     if (arena.width !== pixels) arena.width = arena.height = pixels;
     const sharpness = pixels / VIEW;
     pen.setTransform(sharpness, 0, 0, sharpness, 0, 0);
-    if (fight.time < -COUNTDOWN) return drawIntro(fight);
+    if (isShowingLesson(fight)) return drawLesson(fight);
 
     const myIndex = myColor === "white" ? 0 : 1;
     // Like on the chess board, black sees everything turned around
     const flip = value => myIndex === 0 ? value : ARENA - value;
 
-    // The camera. It starts with the whole board in view, then the board grows
-    // to twice the size and the camera follows your piece.
-    const grown = lessMotion.matches ? 1 : Math.max(0, Math.min(1, (fight.time + COUNTDOWN - 0.4) / 1.2));
-    const zoom = 0.5 + 0.5 * grown * grown * (3 - 2 * grown);
+    // The camera starts with the whole board in view, exactly like the chess game.
+    // Then it glides in, and follows your piece from there.
+    const near = fight.time >= 0 || lessMotion.matches ? 1 : easeInOut(clamp01((fight.time + GLIDE_TIME) / GLIDE_TIME));
+    const zoom = 0.5 + 0.5 * near;
     const seen = VIEW / zoom; // how much of the battlefield fits on screen
     const follow = value => Math.max(0, Math.min(ARENA - seen, flip(value) - seen / 2));
     const cameraX = follow(fight.fighters[myIndex].x), cameraY = follow(fight.fighters[myIndex].y);
@@ -3928,7 +4384,10 @@
 
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
-        pen.fillStyle = (row + col) % 2 === 0 ? "#a9b8a4" : "#4f7a62";
+        // Light squares fade from the chess board's color to a calmer one
+        const fade = (from, to) => Math.round(from + (to - from) * near);
+        pen.fillStyle = (row + col) % 2 === 0
+          ? "rgb(" + fade(236, 169) + "," + fade(234, 184) + "," + fade(216, 164) + ")" : "#4f7a62";
         const size = SQUARE * zoom;
         // The extra half pixel hides thin gaps between squares
         pen.fillRect((col * SQUARE - cameraX) * zoom, (row * SQUARE - cameraY) * zoom, size + 0.5, size + 0.5);
@@ -3936,16 +4395,14 @@
     }
 
     // The other pieces, which are walls during the fight
-    pen.globalAlpha = 0.6;
+    pen.globalAlpha = 1 - 0.4 * near;
     for (const wall of fight.walls) {
       drawPiece(wall.letter.toLowerCase(), colorOf(wall.letter) === "white", toX(wall.x), toY(wall.y),
-                80 * zoom, 4 * zoom); // they grow with the board, but the fighters don't
+                (90 - 10 * near) * zoom, 4 * zoom); // they grow with the board, but the fighters don't
     }
     pen.globalAlpha = 1;
-    if (fight.fighters[1 - myIndex].charge > 0.15) {
-      drawAttackLines(fight, 1 - myIndex, toX, toY, zoom, true);
-    }
-    drawAttackLines(fight, myIndex, toX, toY, zoom, false);
+    if (fight.time < 0) return drawGlide(fight, near, toX, toY, zoom);
+    drawAttackLines(fight, myIndex, toX, toY, zoom);
 
     // Burning ground
     for (const fire of fight.fires) {
@@ -4078,19 +4535,56 @@
       pen.strokeText(text, VIEW / 2, y);
       pen.fillText(text, VIEW / 2, y);
     };
-    // Count down in whichever part of the board is furthest from the fighters
-    const roomAt = y => Math.min(...fight.fighters.map(fighter => Math.abs(toY(fighter.y) - y)));
-    const clearest = [VIEW / 2, 90, VIEW - 90].reduce((a, b) => roomAt(b) > roomAt(a) ? b : a);
     if (fight.time >= 0) drawSpecialMeter(fight.fighters[myIndex]);
     pen.fillStyle = "#ffffff";
     pen.textBaseline = "middle";
     if (fight.knockout > 0) write("K.O.!", 84, 120);
-    if (fight.time < 0) write(String(Math.ceil(-fight.time)), 90, clearest);
-    else if (fight.underdog === null) write(String(Math.max(0, Math.ceil(FIGHT_LENGTH - fight.time))), 20, 18);
+    if (fight.underdog === null) write(String(Math.max(0, Math.ceil(FIGHT_LENGTH - fight.time))), 20, 18);
     else {
-      pen.fillStyle = fight.underdog === myIndex ? "#8ff3f7" : "#ffb08a"; // the same colors as the opening
-      write((fight.underdog === myIndex ? "Survive: " : "They escape in: ") +
-            Math.max(0, Math.ceil(SURVIVE_TIME - fight.time)), 20, 18);
+      // The same colors as the first-time screens
+      const colors = { underdog: "#8ff3f7", challenger: "#ffc24b", hunter: "#ffb08a", guardian: "#cfe6ff" };
+      pen.fillStyle = colors[lessonName(fight)];
+      write(roleText(fight).timer + Math.max(0, Math.ceil(SURVIVE_TIME - fight.time)), 20, 18);
+    }
+  }
+
+  // While the view glides in, both pieces put on their gear. The coordinates and the
+  // last move's colors fade out, so nothing on the chess board blinks away.
+  function drawGlide(fight, near, toX, toY, zoom) {
+    const size = SQUARE * zoom;
+    pen.globalAlpha = 1 - near;
+    for (const sq of lastMove ? [lastMove.from, lastMove.to] : []) {
+      const center = squareCenter(sq), letter = position[sq.row][sq.col];
+      const x = toX(center.x), y = toY(center.y);
+      pen.fillStyle = (sq.row + sq.col) % 2 === 0 ? "#dcd382" : "#96a24c";
+      pen.fillRect(x - size / 2, y - size / 2, size, size);
+      const isFighter = fight.fighters.some(fighter => fighter.x === center.x && fighter.y === center.y);
+      if (letter && !isFighter) drawPiece(letter.toLowerCase(), colorOf(letter) === "white", x, y, 45, 3);
+    }
+    pen.font = "bold 11px Arial, sans-serif";
+    pen.textBaseline = "middle";
+    for (let i = 0; i < 8; i++) { // along the left and bottom edges of your side
+      const left = myColor === "white" ? 0 : 7, bottom = 7 - left;
+      for (const [row, col, text, side] of [[i, left, String(8 - i), -1], [bottom, i, files[i], 1]]) {
+        const center = squareCenter({ row: row, col: col });
+        pen.fillStyle = (row + col) % 2 === 0 ? "#4f7a62" : "#ecead8";
+        pen.textAlign = side === -1 ? "left" : "right";
+        pen.fillText(text, toX(center.x) + side * size * 0.42, toY(center.y) + side * size * 0.38);
+      }
+    }
+    pen.globalAlpha = 1;
+
+    fight.fighters.forEach((fighter, index) => {
+      const enemy = fight.fighters[1 - index];
+      const x = toX(fighter.x), y = toY(fighter.y);
+      drawPiece(fighter.type, index === 0, x, y, 45 - 3 * near, 3);
+      pen.globalAlpha = near;
+      drawGear(fighter.type, x, y, 42, Math.atan2(toY(enemy.y) - y, toX(enemy.x) - x));
+      pen.globalAlpha = 1;
+    });
+    pen.restore(); // the end of the shaking
+    if (opponentReading && isWaitingToRead(fight)) {
+      writeCentered("Waiting for your opponent to read the rules...", 30, 18, "#ffffff");
     }
   }
 
@@ -4127,21 +4621,25 @@
       if (duel !== thisDuel || duel.youWon !== null) return; // this fight is over
       const dt = Math.min(0.1, Math.max(0, (now - previous) / 1000));
       previous = now;
+      if (isPaused()) return requestAnimationFrame(frame);
       untilSend -= dt;
 
       // You can continue once the rule has been on screen long enough
-      if (duel.reading && isAtLesson(fight)) {
+      if (isShowingLesson(fight)) {
         duel.readFor += dt;
-        if (duel.readFor >= LESSON_TIME) document.getElementById("lesson-continue").classList.remove("waiting");
+        if (duel.readFor >= (duel.showChart ? CHART_TIME : LESSON_TIME)) document.getElementById("lesson-continue").classList.remove("waiting");
       }
       // Don't wait forever for an opponent who walked away
-      if (opponentReading && isAtLesson(fight)) opponentReadFor += dt;
-      const isPaused = isAtLesson(fight) && (duel.reading || (opponentReading && opponentReadFor < 30));
+      if (opponentReading && isWaitingToRead(fight)) opponentReadFor += dt;
+      const isWaiting = isWaitingToRead(fight);
 
       if (inCharge) {
         unused += dt;
-        if (isPaused) unused = 0;
         while (unused >= STEP && fight.winner === null) {
+          if (isWaitingToRead(fight)) {
+            unused = 0;
+            break;
+          }
           unused -= STEP;
           if (online) {
             otherInput = { x: opponentInput.x, y: opponentInput.y, fire: opponentInput.fire || opponentTapped,
@@ -4169,7 +4667,7 @@
                                          time: fight.time } });
         }
       } else {
-        if (fight.time < 0 && !isPaused) fight.time = Math.min(0, fight.time + dt); // keeps the intro smooth
+        if (fight.time < 0 && !isWaiting) fight.time = Math.min(0, fight.time + dt); // keeps the wait smooth
         // Glide toward the latest picture so movement looks smooth
         for (const fighter of fight.fighters) {
           if (fighter.nextX === undefined) continue;
@@ -4211,9 +4709,13 @@
       ending = duel.youWon ? "You win! Your piece is safe." : "You lose! Your piece is captured.";
     }
     const fight = duel.fight;
-    if (fight.underdog === winner && fight.fighters[1 - winner].health > 0) { // nobody was knocked out
-      if (duel.youWon) ending = "You survived! " + (duel.youAttack ? "The piece is captured." : "Your piece is safe.");
-      else ending = "They survived! " + (duel.youAttack ? "The capture fails and your turn is over." : "Your piece is captured.");
+    if (fight.underdog !== null && fight.fighters[1 - winner].health > 0) { // time ran out
+      ending = {
+        underdog: "You survived! Your piece is safe.",
+        challenger: "Time's up! You needed a knockout, so the capture fails.",
+        hunter: "They survived! The capture fails and your turn is over.",
+        guardian: "You held them off! Your piece is safe."
+      }[lessonName(fight)];
     }
     document.getElementById("duel-message").textContent = ending;
     document.getElementById("attack-button").classList.add("hidden");
@@ -4265,7 +4767,7 @@
       fight.events = picture.events.slice(0, 60)
         .filter(e => e && Object.keys(sounds).includes(e.kind))
         .map(e => ({ kind: e.kind, ...copy(e, ["id", "x", "y", "amount", "index"]) }));
-      fight.guards = picture.guards.slice(0, 10).map(g => copy(g, ["x", "y", "owner"]));
+      fight.guards = picture.guards.slice(0, 60).map(g => copy(g, ["x", "y", "owner"]));
       fight.waves = picture.waves.slice(0, 20).map(w => copy(w, ["x", "y", "radius", "owner", "age"]));
     } else if (message.type === "fightOver" && !online.host && (message.winner === 0 || message.winner === 1)) {
       drawFight(duel.fight);
@@ -4277,7 +4779,7 @@
 
   function clickSquare(row, col) {
     if (result) return;    // the game is over
-    if (attackShown) return;  // an attack is being shown
+    if (isShowing()) return;  // an attack or a scene is being shown
     if (honorPending) return; // waiting for an answer to a challenge
     premove = null;        // any click cancels a waiting premove
     if (isOpponentTurn()) {
@@ -4327,8 +4829,8 @@
       text = result;
     } else if (promoting && turn === myColor) {
       text = player + ": choose a piece";
-    } else if (attackShown) {
-      text = attackText();
+    } else if (cinema) {
+      text = "A pawn has taken a queen!";
     } else if (honorPending) {
       text = isOpponentTurn() ? "Honor duel? Waiting for " + player + "..." : "Honor duel?";
     } else if (isOpponentTurn()) {
@@ -4367,7 +4869,8 @@
         if (row === order[7]) addLabel(square, "file", files[col]);
 
         const letter = position[row][col];
-        if (letter !== "") addPiece(square, letter);
+        const isInScene = cinema && [cinema.from, cinema.to].some(sq => sq.row === row && sq.col === col);
+        if (letter !== "" && !isInScene) addPiece(square, letter); // the scene draws its own two
 
         if (selected && selected.row === row && selected.col === col) {
           square.classList.add("selected");
@@ -4391,22 +4894,12 @@
         if (!result && (isAvailable(row, col) || colorOf(letter) === myColor)) {
           square.classList.add("can-click");
         }
-        if (attackShown) {
-          const { from, target, isBattle } = attackShown;
-          if (from.row === row && from.col === col) {
-            square.classList.add("attacking", isBattle ? "battle" : "capture");
-            const flip = myColor === "white" ? 1 : -1;
-            square.style.setProperty("--reach-x", "calc(var(--board-size) / 8 * " + (target.col - col) * flip + ")");
-            square.style.setProperty("--reach-y", "calc(var(--board-size) / 8 * " + (target.row - row) * flip + ")");
-          }
-          if (target.row === row && target.col === col) square.classList.add("under-attack");
-        }
         square.addEventListener("click", () => clickSquare(row, col));
 
         board.appendChild(square);
       }
     }
-    if (attackShown) drawAttackArrow();
+    if (cinema) board.appendChild(cinema.canvas);
   }
 
   // ---------- Playing online ----------
@@ -4554,12 +5047,22 @@
   }
 
   // Handle a message from your opponent. Anything that isn't allowed is ignored.
+  function holdMessage(message) {
+    if (!isShowing()) return false;
+    // Only the newest picture of the fight matters, so older ones are dropped
+    if (message.type === "fight") heldMessages = heldMessages.filter(old => old.type !== "fight");
+    if (heldMessages.length < 300) heldMessages.push(message);
+    return true;
+  }
+  function releaseMessages() {
+    const waiting = heldMessages;
+    heldMessages = [];
+    waiting.forEach(receive);
+  }
+
   function receive(message) {
     if (!message) return;
-    if (attackShown) { // finish showing the attack first
-      if (heldMessages.length < 300) heldMessages.push(message);
-      return;
-    }
+    if (holdMessage(message)) return; // finish the scene first
 
     if (message.type === "perk") {
       receivePerk(message.id);
@@ -4572,7 +5075,7 @@
 
     // They pressed Continue before us and kept playing, so catch up
     if (duel && duel.youWon !== null) finishDuel(duel.youWon);
-    if (duel) return;
+    if (duel || holdMessage(message)) return;
 
     if (message.type === "honor" && honorPending && isOpponentTurn()) {
       answerHonor(message.accept === true);
@@ -4619,7 +5122,7 @@
       document.getElementById("duel").classList.add("hidden");
       document.getElementById("game").classList.remove("hidden");
     }
-    cancelAttack();
+    cancelScene();
     promoting = null;
     premove = null;
     honorPending = false;
@@ -4643,6 +5146,7 @@
     const newGameButton = document.getElementById("new-game-button");
     newGameButton.textContent = online ? "Rematch" : "New Game";
     newGameButton.classList.toggle("hidden", Boolean(online && !(result && online.connected)));
+    document.getElementById("new-game-button").classList.toggle("in-test", perksBeforeTest !== null);
     document.getElementById("home-button").textContent = online ? "Leave Game" : "Home";
 
     // Online, show the rules so both players know they match
@@ -4700,7 +5204,7 @@
   window.addEventListener("keydown", event => { // 1, 2 and 3 pick a perk
     const choice = duel && duel.perkChoice;
     const offer = choice && choice.offers[["Digit1", "Digit2", "Digit3"].indexOf(event.code)];
-    if (offer) pickPerk(offer.id);
+    if (offer && !pauseBox.open) pickPerk(offer.id);
   });
 
   function showTimes() {
@@ -4727,7 +5231,8 @@
         " The clock stops during battles.";
     if (perkMode) {
       const help = document.getElementById("time-help");
-      help.textContent = "Choose 1 of 3 perks before every battle. They stack, and last through rematches.";
+      help.textContent = "Choose 1 of 3 perks before every battle. They only affect battles, and last through rematches. " +
+        "The last level of a perk counts 3 times, and can unlock a Mythic perk.";
       const owned = countPerks(soloPerks.mine);
       if (setupFrom !== "lobby" && owned > 0) { // solo perks carry over until you reset them
         help.append(" You have " + owned + ". ");
@@ -4753,6 +5258,229 @@
       newGame();
     }
   });
+  // ---------- Dev tests ----------
+  // Quick ways to reach any part of the game, for trying things out. These only
+  // work against the computer.
+
+  function startDevTest() {
+    if (perksBeforeTest === null) perksBeforeTest = soloPerks;
+    document.getElementById("dev-exit").classList.remove("hidden");
+  }
+  function endDevTest() {
+    if (perksBeforeTest === null) return;
+    soloPerks = perksBeforeTest;
+    perksBeforeTest = null;
+    document.getElementById("dev-exit").classList.add("hidden");
+  }
+  // Stop whatever is being tested and go back to the list
+  function leaveDevTest() {
+    stopGame();
+    document.getElementById("dev").classList.remove("hidden");
+  }
+
+  // End the game or test you're in, wherever you are in it
+  function stopGame() {
+    endDevTest();
+    duel = null;
+    closePerkScreen();
+    confirmBox.close();
+    if (online) leaveOnlineGame();
+    else newGame();
+    for (const id of ["game", "duel"]) document.getElementById(id).classList.add("hidden");
+    updateVolume();
+  }
+
+  // ---------- The pause menu ----------
+
+  function isInGame() {
+    return ["game", "duel", "perks"].some(id => !document.getElementById(id).classList.contains("hidden"));
+  }
+
+  function openPause() {
+    if (!isInGame() || document.querySelector("dialog[open]")) return;
+    tickClock(); // count the time up to this moment
+    clearInput();
+    document.getElementById("pause-title").textContent = online ? "Menu" : "Paused";
+    document.getElementById("pause-note").textContent = online
+      ? "Your opponent can't be paused, so the game is still going!" : "Everything is frozen until you resume.";
+    const isTest = perksBeforeTest !== null;
+    document.getElementById("pause-new").classList.toggle("hidden", Boolean(online) || isTest);
+    document.getElementById("pause-dev").classList.toggle("hidden", !isTest);
+    document.getElementById("pause-help").open = false;
+    resetPauseButtons();
+    pauseBox.showModal();
+    updateSleep();
+  }
+
+  // Leaving takes two clicks if there's a game to lose
+  function resetPauseButtons() {
+    for (const [id, text] of [["pause-new", "New Game"], ["pause-quit", online ? "Leave Game" : "Quit to Main Menu"]]) {
+      const button = document.getElementById(id);
+      button.textContent = text;
+      button.classList.remove("sure");
+    }
+  }
+  function isSure(button) {
+    const nothingToLose = perksBeforeTest !== null || result || (turnsPlayed === 0 && !duel && !online);
+    if (nothingToLose || button.classList.contains("sure")) return true;
+    resetPauseButtons();
+    button.classList.add("sure");
+    button.textContent = "Lose this game? Click again";
+    return false;
+  }
+
+  // The normal settings screen moves into the menu while you use it
+  function openPauseSettings() {
+    showSettings();
+    const screen = document.getElementById("settings");
+    pauseBox.appendChild(screen);
+    screen.classList.remove("hidden");
+    pauseBox.classList.add("in-settings");
+    updateSleep();
+  }
+  function closePauseSettings() {
+    const screen = document.getElementById("settings");
+    screen.classList.add("hidden");
+    home.after(screen);
+    pauseBox.classList.remove("in-settings");
+    updateSleep();
+  }
+
+  document.getElementById("pause-resume").addEventListener("click", () => pauseBox.close());
+  document.getElementById("pause-settings").addEventListener("click", openPauseSettings);
+  document.getElementById("pause-new").addEventListener("click", function () {
+    if (!isSure(this)) return;
+    pauseBox.close();
+    stopGame();
+    openSetup("home");
+  });
+  document.getElementById("pause-dev").addEventListener("click", () => {
+    pauseBox.close();
+    leaveDevTest();
+  });
+  document.getElementById("pause-quit").addEventListener("click", function () {
+    if (!isSure(this)) return;
+    pauseBox.close();
+    stopGame();
+    home.classList.remove("hidden");
+  });
+  pauseBox.addEventListener("cancel", event => { // Escape goes back one step
+    if (!pauseBox.classList.contains("in-settings")) return;
+    event.preventDefault();
+    closePauseSettings();
+  });
+  pauseBox.addEventListener("close", () => {
+    if (pauseBox.classList.contains("in-settings")) closePauseSettings();
+    clearInput();
+    if (document.activeElement) document.activeElement.blur(); // so Space attacks instead of pressing a button
+    updateSleep();
+  });
+  window.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.repeat || !isInGame() || document.querySelector("dialog[open]")) return;
+    event.preventDefault(); // or the same press would close the menu again
+    openPause();
+  });
+
+  // Phones have no Escape key, so there's a button for it too
+  document.getElementById("pause-button").addEventListener("click", openPause);
+  setInterval(() => document.getElementById("pause-button").classList.toggle("hidden", !isInGame() || perksBeforeTest !== null), 100);
+
+  function devGame(pieces, first = "white") {
+    startDevTest();
+    const custom = startPosition.map(line => line.map(() => ""));
+    for (const name in pieces) custom[8 - name[1]][files.indexOf(name[0])] = pieces[name];
+    document.getElementById("dev").classList.add("hidden");
+    document.getElementById("game").classList.remove("hidden");
+    newGame({ board: custom, turn: first });
+    clearTimeout(computerTimer); // the test decides what happens first
+  }
+  const devSquare = name => ({ row: 8 - name[1], col: files.indexOf(name[0]) });
+
+  function devPerks(count) {
+    const random = () => {
+      const owned = {};
+      for (let i = 0; i < count; i++) {
+        const pool = perkList.filter(perk => canTake(owned, perk));
+        if (pool.length > 0) addPerk(owned, drawPerk(pool, owned).id);
+      }
+      return owned;
+    };
+    soloPerks = { mine: random(), theirs: random() };
+  }
+
+  const devTests = {
+    battle() {
+      const mine = document.getElementById("dev-mine").value.toUpperCase();
+      const theirs = document.getElementById("dev-theirs").value;
+      const youAttack = document.getElementById("dev-attacker").value === "you";
+      const perks = document.getElementById("dev-perks").value;
+      const pieces = { d4: mine, e5: theirs, a2: "P", b2: "P", g3: "P", b7: "p", g7: "p", h6: "p" };
+      if (mine !== "K") pieces.e1 = "K";
+      if (theirs !== "k") pieces.e8 = "k";
+      devGame(pieces, youAttack ? "white" : "black");
+      gamePerks = perks !== "off";
+      if (gamePerks) devPerks(Number(perks));
+      const from = devSquare(youAttack ? "d4" : "e5"), to = devSquare(youAttack ? "e5" : "d4");
+      playAttack(from, to, () => startDuel(from, to, true));
+    },
+    queenFall(byYou) {
+      devGame(byYou ? { g1: "K", g8: "k", d4: "P", e5: "q", a2: "P", h7: "p" }
+                    : { g1: "K", g8: "k", d4: "Q", e5: "p", a2: "P", h7: "p" }, byYou ? "white" : "black");
+      const from = devSquare(byYou ? "d4" : "e5"), to = devSquare(byYou ? "e5" : "d4");
+      playQueenFall(from, to, () => finishMove(from, to, true));
+    },
+    yourQueenFalls() { devTests.queenFall(false); },
+    queenSlain() { devTests.queenFall(true); },
+    honor() {
+      devGame({ d4: "K", d6: "k", a2: "P", h2: "P", a7: "p", h7: "p" }, "black");
+      finishMove(devSquare("d6"), devSquare("d5"), true); // the computer's king steps next to yours
+    },
+    promotion() { devGame({ e1: "K", h8: "k", b7: "P", a7: "p" }); },
+    mate() { devGame({ g1: "K", g8: "k", f7: "p", g7: "p", h7: "p", a1: "R", h2: "P" }); },
+    lowClock() {
+      devGame({ e1: "K", e8: "k", d1: "Q", d8: "q", a2: "P", a7: "p" });
+      gameTime = timeControls[3];
+      turnsPlayed = 1;
+      clocks.white = 24000;
+      clocks.black = 60000;
+      drawBoard();
+    },
+    mythic() {
+      startDevTest();
+      soloPerks = { mine: {}, theirs: {} };
+      for (const perk of perkList) if (perk.rarity === "common" && perk.piece) soloPerks.mine[perk.id] = perk.max;
+      devGame({ e1: "K", e8: "k", d4: "N", e6: "b", a2: "P", h7: "p" });
+      gamePerks = true;
+      startDuel(devSquare("d4"), devSquare("e6"), true);
+    },
+    sound() {
+      startAudio();
+      playSound(document.getElementById("dev-sound").value);
+    },
+    reset() {
+      for (const key of ["chess-battle-settings", "chess-custom-position", "chess-lessons"]) {
+        try { localStorage.removeItem(key); } catch (error) { /* nothing was saved */ }
+      }
+      for (const key in seenThisVisit) delete seenThisVisit[key];
+      soloPerks = { mine: {}, theirs: {} };
+      document.getElementById("dev-message").textContent = "Saved settings, perks and first-time screens were reset. Refresh to finish.";
+    }
+  };
+
+  document.getElementById("dev-button").addEventListener("click", function () {
+    home.classList.add("hidden");
+    document.getElementById("dev").classList.remove("hidden");
+  });
+  document.getElementById("dev-exit").addEventListener("click", leaveDevTest);
+  document.getElementById("dev-back").addEventListener("click", function () {
+    document.getElementById("dev").classList.add("hidden");
+    home.classList.remove("hidden");
+  });
+  for (const name in sounds) document.getElementById("dev-sound").add(new Option(name, name));
+  document.querySelectorAll("#dev [data-test]").forEach(button => {
+    button.addEventListener("click", () => devTests[button.dataset.test]());
+  });
+
   // ---------- The position editor ----------
 
   const editor = { board: startPosition.map(line => [...line]), turn: "white", tool: "Q" };
@@ -4911,6 +5639,7 @@
     document.getElementById("settings").classList.remove("hidden");
   });
   document.getElementById("settings-back").addEventListener("click", function () {
+    if (pauseBox.classList.contains("in-settings")) return closePauseSettings();
     document.getElementById("settings").classList.add("hidden");
     home.classList.remove("hidden");
   });
@@ -4947,9 +5676,7 @@
   window.addEventListener("pointerdown", startAudio);
   window.addEventListener("keydown", startAudio);
   document.addEventListener("visibilitychange", () => {
-    if (!audio) return;
-    if (document.hidden) audio.context.suspend();
-    else audio.context.resume();
+    updateSleep();
   });
   setInterval(stepMusic, 60);
 
@@ -4980,7 +5707,7 @@
   });
 
   document.getElementById("lesson-continue").addEventListener("click", function () {
-    finishLesson();
+    continueLesson();
     this.blur(); // so Space attacks instead of pressing this again
   });
   document.getElementById("duel-continue").addEventListener("click", () => finishDuel(duel.youWon));
@@ -5039,12 +5766,13 @@
   // (Leaving an online game does end it.)
   document.getElementById("home-button").addEventListener("click", function () {
     if (online) leaveOnlineGame();
+    endDevTest();
     document.getElementById("game").classList.add("hidden");
     home.classList.remove("hidden");
   });
 
   // Change this date with every new version. It shows in each player's own time zone.
-  const LAST_UPDATED = "2026-12-24T12:52-08:00";
+  const LAST_UPDATED = "2026-12-24T14:43-08:00";
   document.getElementById("last-updated").textContent = "Last updated " +
     new Date(LAST_UPDATED).toLocaleString([], { month: "short", day: "numeric", year: "numeric",
                                                 hour: "numeric", minute: "2-digit" });
