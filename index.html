@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess Simulator</title>
+<meta name="description" content="Download the newest version of Chess Simulator, a chess game where captures can turn into battles.">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    color: #ecead8;
+    background: #26302b;
+    font: 17px/1.5 Arial, sans-serif;
+  }
+  img { display: block; width: 100%; height: 100vh; object-fit: cover; }
+  main { padding: 32px clamp(20px, 6vw, 88px); }
+  h1 { margin: 0 0 12px; font-size: clamp(38px, 5vw, 60px); line-height: 1.05; }
+  p { margin: 0 0 28px; max-width: 34ch; }
+  #download {
+    display: inline-block;
+    padding: 18px 36px;
+    font-size: 21px;
+    font-weight: bold;
+    color: #26302b;
+    background: #f0c24b;
+    border-radius: 4px;
+    text-decoration: none;
+  }
+  #download:hover { background: #ffd877; }
+  #download:focus-visible { outline: 3px solid #ffffff; outline-offset: 3px; }
+  #updated { margin: 16px 0 0; min-height: 1.5em; font-size: 15px; color: #a9b8a4; }
+
+  @media (max-width: 720px) {
+    body { grid-template-columns: 1fr; align-content: start; }
+    img { height: 44vh; }
+  }
+</style>
+</head>
+<body>
+<img src="battle.jpg" alt="Two chess pieces fighting on a giant chess board">
+<main>
+  <h1>Chess Simulator</h1>
+  <p>Chess where a capture can turn into a battle. Download it, then open the file in Chrome.</p>
+  <a id="download" href="chess.html" download="chess.html">Download the game</a>
+  <p id="updated"></p>
+</main>
+
+<script>
+  // To release a new version, just replace chess.html. This asks the website when
+  // that file last changed, shows the date, and makes sure nobody gets an old copy.
+  fetch("chess.html", { method: "HEAD", cache: "no-store" }).then(function (answer) {
+    const changed = new Date(answer.headers.get("Last-Modified"));
+    if (!answer.ok || !answer.headers.get("Last-Modified") || isNaN(changed)) return;
+    document.getElementById("download").href = "chess.html?v=" + changed.getTime();
+    document.getElementById("updated").textContent = "Newest version: " +
+      changed.toLocaleString([], { month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  }).catch(function () { /* the button still works without the date */ });
+</script>
+</body>
+</html>
