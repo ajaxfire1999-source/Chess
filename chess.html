@@ -88,6 +88,8 @@
     inset: 0;
     background: rgba(0, 0, 0, 0.4);
   }
+  /* Moving a king here challenges the other king to an honor duel */
+  .available.honor-move::after { background: rgba(224, 170, 40, 0.75); }
   /* Keep pieces above the dark layer, and outline black ones so they stand out */
   .available .piece { position: relative; z-index: 1; }
   .available .black-piece { -webkit-text-stroke: 1px #ecead8; }
@@ -187,7 +189,7 @@
   #attack-button, #special-button, #roll-button { touch-action: none; user-select: none; }
 
   /* The "are you sure?" pop-up */
-  #confirm {
+  #confirm, #honor {
     width: min(80vw, 340px);
     padding: 24px;
     text-align: center;
@@ -197,10 +199,10 @@
     border: none;
     border-radius: 4px;
   }
-  #confirm::backdrop { background: rgba(0, 0, 0, 0.55); }
-  #confirm h2 { font-size: 24px; margin: 0 0 8px; }
-  #confirm p  { font-size: 16px; margin: 0 0 20px; }
-  #confirm button {
+  #confirm::backdrop, #honor::backdrop { background: rgba(0, 0, 0, 0.55); }
+  #confirm h2, #honor h2 { font-size: 24px; margin: 0 0 8px; }
+  #confirm p, #honor p  { font-size: 16px; margin: 0 0 20px; }
+  #confirm button, #honor button {
     font: bold 16px Arial, sans-serif;
     padding: 10px 18px;
     margin: 4px;
@@ -210,7 +212,7 @@
     border-radius: 4px;
     cursor: pointer;
   }
-  #confirm button:hover { background: #ffffff; }
+  #confirm button:hover, #honor button:hover { background: #ffffff; }
 
   /* The rows above and below the board */
   .bar {
@@ -448,6 +450,13 @@
 </div>
 
 <!-- Pop-up: asks before throwing away a game -->
+<dialog id="honor" aria-labelledby="honor-title">
+  <h2 id="honor-title">Honor duel?</h2>
+  <p id="honor-story"></p>
+  <button id="honor-no" autofocus>Decline</button>
+  <button id="honor-yes">Accept</button>
+</dialog>
+
 <dialog id="confirm" aria-labelledby="confirm-title">
   <h2 id="confirm-title">Start a new game?</h2>
   <p>Your current game will be lost.</p>
@@ -505,6 +514,8 @@
   const touched = new Set(); // squares a piece has left or landed on, for castling
 
   let computerTimer = null; // the short pause before the computer moves
+  const honorBox = document.getElementById("honor");
+
   // Time controls: minutes for each side, and seconds added after each move.
   // To add your own, add a line here. 0 minutes means no clock.
   const timeControls = [
@@ -526,6 +537,8 @@
   let turnsPlayed = 0;
   let lastTick = 0;
 
+  let honorPending = false; // a king was just challenged, and hasn't answered yet
+  let notice = "";         // a short message shown until the next move
   let duel = null;         // the battle being fought, and the capture it decides
   let premove = null;      // { from, to } you chose while the computer was thinking
   let lastMove = null;     // { from, to } of the last move, to highlight it
@@ -553,7 +566,7 @@
 
   // Could any piece of this color capture on (row, col)?
   // We stand on the square and look outward for attackers.
-  function isAttacked(row, col, byColor) {
+  function isAttacked(row, col, byColor, countKing = true) {
     function sees(directions, maxSteps, types) {
       for (const [rowStep, colStep] of directions) {
         for (let step = 1; step <= maxSteps; step++) {
@@ -573,7 +586,7 @@
     return sees(straight, 7, "rq") ||
            sees(diagonal, 7, "bq") ||
            sees(knightJumps, 1, "n") ||
-           sees([...straight, ...diagonal], 1, "k") ||
+           (countKing && sees([...straight, ...diagonal], 1, "k")) ||
            sees([[pawnRow, -1], [pawnRow, 1]], 1, "p");
   }
 
@@ -581,9 +594,22 @@
     const king = color === "white" ? "K" : "k";
     for (let row = 0; row < 8; row++) {
       const col = position[row].indexOf(king);
-      if (col !== -1) return isAttacked(row, col, otherColor(color));
+      // Kings don't give check to each other, because they're allowed to touch
+      if (col !== -1) return isAttacked(row, col, otherColor(color), false);
     }
     return false;
+  }
+
+  function findKing(color) {
+    const king = color === "white" ? "K" : "k";
+    const row = position.findIndex(line => line.includes(king));
+    return row === -1 ? null : { row: row, col: position[row].indexOf(king) };
+  }
+
+  // Is this square right next to that color's king?
+  function isNextToKing(row, col, color) {
+    const king = findKing(color);
+    return king !== null && Math.max(Math.abs(king.row - row), Math.abs(king.col - col)) === 1;
   }
 
   // Can this king castle with the rook in column 0 or 7?
@@ -693,7 +719,15 @@
   // This is what forces a player in check to block, capture or move the king.
   function getLegalMoves(row, col) {
     const color = colorOf(position[row][col]);
+    const isKing = position[row][col].toLowerCase() === "k";
+    const startsInCheck = isKing && isInCheck(color);
     return getMoves(row, col).filter(move => {
+      if (position[move.row][move.col].toLowerCase() === "k") return false; // kings are never captured
+      // A king may step next to the other king, which offers an honor duel. It
+      // can't be done to escape check, or while castling.
+      if (isKing && isNextToKing(move.row, move.col, otherColor(color)) &&
+          (startsInCheck || Math.abs(move.col - col) === 2)) return false;
+
       const saved = position.map(line => [...line]);
       applyMove({ row: row, col: col }, move);
       const safe = !isInCheck(color);
@@ -716,6 +750,9 @@
   // Play a move for real, and remember what castling and en passant need to know
   function movePiece(from, to) {
     const isPawn = position[from.row][from.col].toLowerCase() === "p";
+    const mover = position[from.row][from.col];
+    notice = "";
+    honorPending = mover.toLowerCase() === "k" && isNextToKing(to.row, to.col, otherColor(colorOf(mover)));
     lastMove = { from: from, to: to };
     const isCapture = position[to.row][to.col] !== "";
     playSound(isCapture ? "capture" : "move");
@@ -837,6 +874,8 @@
     premove = null;
     clearSelection();
     document.getElementById("promotion").classList.add("hidden");
+    honorPending = false;
+    honorBox.close();
     confirmBox.close();
     drawBoard();
   }
@@ -890,6 +929,12 @@
     result = findResult();
     if (result) playResultSound();
     else if (isInCheck(turn)) playSound("check");
+    if (result) honorPending = false;
+    if (honorPending) return askForHonorDuel();
+    scheduleComputer();
+  }
+
+  function scheduleComputer() {
     if (isOpponentTurn() && !online) {
       // It moves faster when its clock is low
       const pause = gameTime.minutes === 0 ? THINKING_TIME
@@ -992,6 +1037,13 @@
   }
 
   // Score every legal move and pick the highest
+  // The computer only challenges your king when it's losing badly
+  function honorScore(move, color) {
+    const isKing = position[move.from.row][move.from.col].toLowerCase() === "k";
+    if (!isKing || !isNextToKing(move.to.row, move.to.col, otherColor(color))) return 0;
+    return scoreBoard(color) < -500 ? 400 : -300;
+  }
+
   function chooseMove(color) {
     const careless = Math.random() < CARELESS;
     let best = null;
@@ -999,7 +1051,7 @@
 
     for (const move of listMoves(color)) {
       const score = Math.random() * RANDOMNESS +
-        tryMove(move, () => careless ? scoreBoard(color) : scoreAfterReply(color));
+        tryMove(move, () => careless ? scoreBoard(color) : scoreAfterReply(color)) + honorScore(move, color);
       if (score > bestScore) {
         bestScore = score;
         best = move;
@@ -1018,6 +1070,57 @@
   }
 
   // Runs once the opponent's turn is over
+  // ---------- Honor duels ----------
+  // When a king steps next to the other king, that player is asked for a duel.
+  // If they accept, the winner of the duel wins the game. If they decline, the
+  // move stays and the game goes on.
+
+  function askForHonorDuel() {
+    playSound("guards");
+    if (isOpponentTurn()) {
+      if (!online) computerTimer = setTimeout(computerAnswersHonor, 1200);
+      return; // online, your friend's computer asks them
+    }
+    const them = turn === "white" ? "Black" : "White";
+    document.getElementById("honor-story").textContent = them + "'s king has challenged your king. " +
+      "If you accept, the kings fight, and the winner wins the whole game.";
+    confirmBox.close();
+    honorBox.showModal();
+  }
+
+  // The computer accepts unless it's clearly winning at chess
+  function computerAnswersHonor() {
+    if (!isOnBoard()) {
+      computerTimer = setTimeout(computerAnswersHonor, 300);
+      return;
+    }
+    answerHonor(scoreBoard(turn) < 200);
+  }
+
+  function answerHonor(accepted) {
+    honorBox.close();
+    if (!honorPending || result) return;
+    honorPending = false;
+    if (accepted) {
+      startHonorDuel();
+      return;
+    }
+    notice = (turn === "white" ? "White" : "Black") + " declined the duel. ";
+    if (isOpponentTurn()) scheduleComputer();
+    else if (premove) computerTimer = setTimeout(playPremove, 250);
+    drawBoard();
+  }
+
+  function startHonorDuel() {
+    premove = null;
+    clearSelection();
+    clearTimeout(computerTimer);
+    const challenger = otherColor(turn); // their move is what made the kings touch
+    duel = { isHonor: true, youAttack: challenger === myColor, youWon: null };
+    openArena(findKing(challenger), findKing(turn),
+              "An honor duel between kings. The winner wins the game!");
+  }
+
   function startYourTurn() {
     // If you were holding a piece, keep holding it, but show its real moves now
     if (selected && !result && colorOf(position[selected.row][selected.col]) === turn) {
@@ -1028,7 +1131,7 @@
     if (result) premove = null;
 
     // A tiny pause, so you can see the computer's move before your premove
-    if (premove) computerTimer = setTimeout(playPremove, 250);
+    if (premove && !honorPending) computerTimer = setTimeout(playPremove, 250);
   }
 
   // ---------- Premoves ----------
@@ -1106,6 +1209,9 @@
     startPosition.forEach((line, i) => { position[i] = [...line]; });
     clearTimeout(computerTimer); // cancel any move the computer was about to make
     premove = null;
+    honorPending = false;
+    notice = "";
+    honorBox.close();
     lastMove = null;
     turn = "white";
     promoting = null;
@@ -1477,6 +1583,8 @@
 
   // The attacker lost the battle: nothing moves, but their turn is used up
   function failCapture() {
+    notice = "";
+    honorPending = false;
     enPassant = null;
     lastMove = null;
     // A battle could have gone either way, so it doesn't count toward a draw
@@ -1499,7 +1607,6 @@
   const pieceNames = { k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" };
 
   function startDuel(from, to, autoQueen) {
-    document.getElementById("confirm").close(); // in case the computer attacks while it is open
     const attacker = position[from.row][from.col];
     // In en passant the captured pawn isn't on the square being moved to
     const defenderSquare = position[to.row][to.col] !== "" ? to : { row: from.row, col: to.col };
@@ -1511,12 +1618,18 @@
 
     const attackerName = pieceNames[attacker.toLowerCase()];
     const defenderName = pieceNames[defender.toLowerCase()];
-    document.getElementById("duel-story").textContent = youAttack
+    openArena(from, defenderSquare, youAttack
       ? "Your " + attackerName + " attacks a " + defenderName + ". Win to capture it!"
-      : (online ? "Your opponent's " : "The computer's ") + attackerName + " attacks your " + defenderName + ". Win to save it!";
+      : (online ? "Your opponent's " : "The computer's ") + attackerName + " attacks your " + defenderName + ". Win to save it!");
+  }
 
-    duel.fight = newFight(from, defenderSquare);
-    const yourType = (youAttack ? attacker : defender).toLowerCase();
+  // Show the battle screen and start the fight. "duel" must be set first.
+  function openArena(attackerSquare, defenderSquare, story) {
+    document.getElementById("confirm").close(); // in case the computer attacks while it is open
+    document.getElementById("duel-story").textContent = story;
+    duel.fight = newFight(attackerSquare, defenderSquare);
+    const yourSquare = duel.youAttack ? attackerSquare : defenderSquare;
+    const yourType = position[yourSquare.row][yourSquare.col].toLowerCase();
     document.getElementById("duel-message").textContent =
       classes[yourType].name + ". Move: WASD or arrows. " + classes[yourType].help + " Q: dodge roll.";
     document.getElementById("attack-button").classList.remove("hidden");
@@ -1530,11 +1643,18 @@
   }
 
   function finishDuel(youWon) {
-    const { from, to, autoQueen, youAttack } = duel;
+    const { from, to, autoQueen, youAttack, isHonor } = duel;
     tickClock(); // so the battle doesn't count
     duel = null;
     document.getElementById("duel").classList.add("hidden");
     document.getElementById("game").classList.remove("hidden");
+
+    if (isHonor) { // the whole game was riding on this one
+      const winner = youWon ? myColor : otherColor(myColor);
+      result = (winner === "white" ? "White" : "Black") + " wins the honor duel, and the game!";
+      drawBoard();
+      return;
+    }
 
     // The capture happens if the attacker won, whichever side that was
     if (youWon === youAttack) {
@@ -3032,7 +3152,9 @@
     playSound(duel.youWon ? "win" : "lose");
     clearInput();
     let ending;
-    if (duel.youAttack) {
+    if (duel.isHonor) {
+      ending = duel.youWon ? "Your king wins the duel, and the game!" : "Your king has fallen. You lose the game.";
+    } else if (duel.youAttack) {
       ending = duel.youWon ? "You win! The piece is captured." : "You lose! The capture fails and your turn is over.";
     } else {
       ending = duel.youWon ? "You win! Your piece is safe." : "You lose! Your piece is captured.";
@@ -3095,6 +3217,7 @@
 
   function clickSquare(row, col) {
     if (result) return;    // the game is over
+    if (honorPending) return; // waiting for an answer to a challenge
     premove = null;        // any click cancels a waiting premove
     if (isOpponentTurn()) {
       clickPremove(row, col);
@@ -3138,15 +3261,17 @@
   // The line of text above the board
   function showStatus(inCheck) {
     const player = turn === "white" ? "White" : "Black";
-    let text = player + " to move";
+    let text = notice + player + " to move";
     if (result) {
       text = result;
     } else if (promoting && turn === myColor) {
       text = player + ": choose a piece";
+    } else if (honorPending) {
+      text = isOpponentTurn() ? "Honor duel? Waiting for " + player + "..." : "Honor duel?";
     } else if (isOpponentTurn()) {
-      text = online ? "Waiting for " + player + "..." : "Computer is thinking...";
+      text = notice + (online ? "Waiting for " + player + "..." : "Computer is thinking...");
     } else if (inCheck) {
-      text = player + " is in check!";
+      text = notice + player + " is in check!";
     }
     const status = document.getElementById("turn");
     status.textContent = text;
@@ -3195,6 +3320,11 @@
           square.classList.add("premove");
         }
         if (isAvailable(row, col)) square.classList.add("available");
+        if (isAvailable(row, col) && turn === myColor && isNextToKing(row, col, otherColor(turn)) &&
+            position[selected.row][selected.col].toLowerCase() === "k") {
+          square.classList.add("honor-move");
+          square.title = "Challenge the other king to an honor duel";
+        }
         if (!result && (isAvailable(row, col) || colorOf(letter) === myColor)) {
           square.classList.add("can-click");
         }
@@ -3360,7 +3490,9 @@
     if (duel && duel.youWon !== null) finishDuel(duel.youWon);
     if (duel) return;
 
-    if (message.type === "move" && isOpponentTurn() && !promoting) {
+    if (message.type === "honor" && honorPending && isOpponentTurn()) {
+      answerHonor(message.accept === true);
+    } else if (message.type === "move" && isOpponentTurn() && !promoting && !honorPending) {
       const { from, to } = message;
       if (!isSquare(from) || !isSquare(to)) return;
       if (colorOf(position[from.row][from.col]) !== turn) return;
@@ -3403,6 +3535,8 @@
     }
     promoting = null;
     premove = null;
+    honorPending = false;
+    honorBox.close();
     document.getElementById("promotion").classList.add("hidden");
     clearSelection();
     if (!result) result = "Your opponent left the game";
@@ -3599,6 +3733,19 @@
     } else {
       confirmBox.showModal();
     }
+  });
+
+  const sendAnswer = accepted => {
+    tickClock();
+    if (!honorPending) return; // the clock ran out
+    send({ type: "honor", accept: accepted });
+    answerHonor(accepted);
+  };
+  document.getElementById("honor-yes").addEventListener("click", () => sendAnswer(true));
+  document.getElementById("honor-no").addEventListener("click", () => sendAnswer(false));
+  honorBox.addEventListener("cancel", event => { // Escape counts as declining
+    event.preventDefault();
+    sendAnswer(false);
   });
 
   document.getElementById("confirm-no").addEventListener("click", () => confirmBox.close());
