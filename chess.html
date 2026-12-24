@@ -371,6 +371,57 @@
   .rank { top: 4px; left: 5px; }
   .file { bottom: 3px; right: 5px; }
 
+  /* The perk screen */
+  #perks { width: min(92vw, 720px); text-align: center; font-family: Arial, sans-serif; color: #ecead8; }
+  #perks h2 { font-size: 34px; margin: 0 0 6px; }
+  #perks p { font-size: 17px; margin: 0 0 18px; line-height: 1.4; }
+  #perk-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .perk-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 210px;
+    padding: 16px 12px;
+    font: 15px/1.35 Arial, sans-serif;
+    color: #ecead8;
+    background: #33413a;
+    border: 3px solid #7f9c86;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .perk-card.rare { background: #1f4560; border-color: #6bb8ec; }
+  .perk-card.legendary { background: #5c4410; border-color: #f0c24b; }
+  .perk-card:hover:enabled, .perk-card:focus-visible { filter: brightness(1.2); }
+  .perk-card:disabled { cursor: default; opacity: 0.4; }
+  .perk-card.picked { opacity: 1; box-shadow: 0 0 0 4px #ffffff; }
+  .perk-kind { font-size: 13px; opacity: 0.85; }
+  .perk-name { font-size: 20px; line-height: 1.15; }
+  .perk-text { flex: 1; }
+  .perk-stack { font-size: 13px; opacity: 0.85; }
+  #perks #perk-wait { min-height: 1.4em; margin: 12px 0; font-weight: bold; }
+  #perks .perk-owned { max-height: 4.2em; margin: 0 0 8px; overflow-y: auto; font-size: 14px; color: #a9b8a4; }
+
+  /* Classic or Perk Mode */
+  #mode-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  #mode-choice button, #perk-reset {
+    padding: 10px 4px;
+    font: bold 16px Arial, sans-serif;
+    color: #ecead8;
+    background: #3a4a42;
+    border: 3px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  #mode-choice button:hover, #perk-reset:hover { background: #4a5d53; }
+  #mode-choice button[aria-pressed="true"] { border-color: #f0c24b; }
+  #perk-reset { padding: 4px 10px; font-size: 13px; }
+  @media (max-width: 560px) {
+    #perk-cards { grid-template-columns: 1fr; gap: 8px; }
+    .perk-card { min-height: 0; padding: 9px 10px; gap: 3px; }
+    #perks h2 { font-size: 26px; }
+    #perks p { font-size: 15px; margin-bottom: 10px; }
+  }
+
   /* The position editor */
   #editor {
     --board-size: min(88vw, calc(100vh - 372px), 520px);
@@ -439,7 +490,11 @@
   /* Short screens, like Chromebooks: squeeze the rules screen so it all fits */
   @media (max-height: 740px) {
     #setup h2 { font-size: 28px; margin-bottom: 12px; }
-    #setup p { margin: 10px 0 12px; font-size: 15px; line-height: 1.35; }
+    #setup p { margin: 8px 0 9px; font-size: 15px; line-height: 1.3; }
+    #opponent-rules p { display: none; }
+    #opponent-rules { margin-bottom: 12px; }
+    #mode-choice { margin-top: 7px; gap: 7px; }
+    #mode-choice button { padding: 6px 4px; }
     #time-choices { gap: 7px; }
     #time-choices button { padding: 6px 4px; }
     #setup > button { display: inline-block; width: 47%; margin: 0 1% 8px; padding: 12px 0; font-size: 17px; }
@@ -567,6 +622,10 @@
 <div id="setup" class="hidden">
   <h2 id="setup-title">Choose a Time</h2>
   <div id="time-choices"></div>
+  <div id="mode-choice">
+    <button id="mode-classic">Classic</button>
+    <button id="mode-perks">Perk Mode</button>
+  </div>
   <p id="time-help"></p>
   <!-- Only for games with an opponent. Solo games use the main Settings -->
   <div id="opponent-rules" class="hidden">
@@ -596,6 +655,16 @@
       <button id="edit-back">Back</button>
     </div>
   </div>
+</div>
+
+<!-- Screen 8: choosing a perk before a battle, in Perk Mode -->
+<div id="perks" class="hidden">
+  <h2 id="perk-title">Choose a perk</h2>
+  <p id="perk-story"></p>
+  <div id="perk-cards"></div>
+  <p id="perk-wait" aria-live="polite"></p>
+  <div class="perk-owned"><b>Your perks: </b><span id="perk-mine"></span></div>
+  <div class="perk-owned"><b id="perk-theirs-name"></b><span id="perk-theirs"></span></div>
 </div>
 
 <script>
@@ -1034,7 +1103,7 @@
 
   // The rules of a game with an opponent, like "5 min, 40% battle chance"
   function rulesText(rules) {
-    return timeLabel(rules.time) + ", " + rules.battleChance + "% battle chance";
+    return timeLabel(rules.time) + ", " + rules.battleChance + "% battle chance" + (rules.perks ? ", Perk Mode" : "");
   }
 
   function timeLabel(time) {
@@ -1348,6 +1417,7 @@
     enPassant = null;
     result = null;
     gameTime = online ? online.rules.time : chosenTime;
+    gamePerks = online ? online.rules.perks : perkMode;
     clocks.white = clocks.black = turnStartClock = gameTime.minutes * 60000;
     turnsPlayed = 0;
     lastTick = performance.now();
@@ -1861,6 +1931,12 @@
   function openArena(attackerSquare, defenderSquare, story) {
     document.getElementById("confirm").close(); // in case the computer attacks while it is open
     document.getElementById("duel-story").textContent = story;
+    // In Perk Mode, both players choose a perk before the fight is set up
+    if (gamePerks && !duel.perksDone) {
+      duel.perksDone = true;
+      choosePerks(attackerSquare, defenderSquare, () => openArena(attackerSquare, defenderSquare, story));
+      return;
+    }
     duel.fight = newFight(attackerSquare, defenderSquare);
     const yourSquare = duel.youAttack ? attackerSquare : defenderSquare;
     const yourType = position[yourSquare.row][yourSquare.col].toLowerCase();
@@ -1940,7 +2016,7 @@
   // More valuable pieces have more health, so they usually win.
   const pieceStats = {
     p: { health: 75,  speed: 240, damage: 17, wait: 0.55, range: 200,  weapon: "spear",  specialWait: 0 },
-    n: { health: 100, speed: 200, damage: 9,  wait: 0.22, range: 700,  weapon: "bullet", specialWait: 6 },
+    n: { health: 100, speed: 200, damage: 11, wait: 0.36, range: 700,  weapon: "bullet", specialWait: 6 },
     b: { health: 125, speed: 185, damage: 22, wait: 0.95, range: 1000, weapon: "fire",   specialWait: 8 },
     r: { health: 185, speed: 160, damage: 22, wait: 0.85, range: 1100, weapon: "cannon", specialWait: 8 },
     q: { health: 215, speed: 215, damage: 15, wait: 0.7,  range: 1000, weapon: "dagger", specialWait: 6 },
@@ -1959,6 +2035,7 @@
   const ROLL_SPEED = 520;
   const ROLL_TIME = 0.28;       // nothing can hit you while rolling
   const ROLL_WAIT = 2.5;        // seconds between rolls
+  const IMMUNE_TIME = 0.35;     // seconds nothing can hit you after you take a hit
   const CHARGE_TIME = 0.8;      // how long to hold Attack for a charged attack
   const CHARGE_SLOW = 0.55;     // how fast you walk while charging
   const BANK_BONUS = 1.5;       // extra damage for hitting with a ricochet
@@ -2000,6 +2077,293 @@
          help: "Tap Space: sword swing. Hold: huge whirlwind. E: call two pawns to fight for you." }
   };
 
+  // ---------- Perks ----------
+  // In Perk Mode, both players pick one of three perks before every battle. Perks
+  // stack, and last for the whole game and any rematches.
+  //
+  // To add one, copy a line. "piece" is who it works for (leave it out for all
+  // pieces), "max" is how many times it can stack, and apply changes a fighter's
+  // stats, where n is how many you have.
+
+  const perkList = [
+    // ----- For every piece -----
+    { id: "hide", name: "Tough Hide", rarity: "common", max: 5, text: "+12% health",
+      apply: (s, n) => { s.health *= 1 + 0.12 * n; } },
+    { id: "edge", name: "Sharp Edge", rarity: "common", max: 5, text: "+10% damage",
+      apply: (s, n) => { s.might *= 1 + 0.1 * n; } },
+    { id: "feet", name: "Quick Feet", rarity: "common", max: 4, text: "+7% movement speed",
+      apply: (s, n) => { s.speed *= 1 + 0.07 * n; } },
+    { id: "rapid", name: "Rapid Hands", rarity: "common", max: 4, text: "Attack 8% faster",
+      apply: (s, n) => { s.wait *= Math.pow(0.92, n); } },
+    { id: "reach", name: "Long Reach", rarity: "common", max: 3, text: "Attacks reach 15% further, and shots fly 10% faster",
+      apply: (s, n) => { s.range *= 1 + 0.15 * n; s.shotSpeed *= 1 + 0.1 * n; } },
+    { id: "steady", name: "Steady Aim", rarity: "common", max: 3, text: "Charge attacks 15% faster",
+      apply: (s, n) => { s.chargeTime *= Math.pow(0.85, n); } },
+    { id: "nimble", name: "Nimble", rarity: "common", max: 3, text: "Dodge roll is ready 20% sooner",
+      apply: (s, n) => { s.rollWait *= Math.pow(0.8, n); } },
+    { id: "focus", name: "Focus", rarity: "common", max: 3, text: "Special moves are ready 15% sooner",
+      apply: (s, n) => { s.specialWait *= Math.pow(0.85, n); } },
+    { id: "mend", name: "Second Wind", rarity: "common", max: 3, text: "Heal 1.5 health every second",
+      apply: (s, n) => { s.mend += 1.5 * n; } },
+    { id: "bounce", name: "Rubber Rounds", rarity: "rare", max: 2, text: "Shots ricochet one more time",
+      apply: (s, n) => { s.bounces += n; } },
+    { id: "bank", name: "Pool Shark", rarity: "rare", max: 2, text: "Bank shots do 30% more damage",
+      apply: (s, n) => { s.bank += 0.3 * n; } },
+    { id: "fang", name: "Vampire Fang", rarity: "rare", max: 3, text: "Heal for 10% of the damage your hits do",
+      apply: (s, n) => { s.lifesteal += 0.1 * n; } },
+    { id: "thorns", name: "Thorns", rarity: "rare", max: 2, text: "Enemies take back 20% of the damage they do",
+      apply: (s, n) => { s.thorns += 0.2 * n; } },
+    { id: "rage", name: "Cornered", rarity: "rare", max: 2, text: "Below 35% health: +15% speed and +20% damage",
+      apply: (s, n) => { s.rage += n; } },
+    { id: "first", name: "First Strike", rarity: "rare", max: 2, text: "Your first hit in each battle does 60% more damage",
+      apply: (s, n) => { s.firstStrike += 0.6 * n; } },
+    { id: "bubble", name: "Bubble Shield", rarity: "rare", max: 2, text: "Block the first hit in each battle",
+      apply: (s, n) => { s.bubble += n; } },
+    { id: "ghost", name: "Ghost Step", rarity: "rare", max: 2, text: "Stay immune 40% longer after being hit",
+      apply: (s, n) => { s.immuneTime *= 1 + 0.4 * n; } },
+    { id: "slayer", name: "Giant Slayer", rarity: "rare", max: 2, text: "+15% damage to pieces worth more than yours",
+      apply: (s, n) => { s.slayer += 0.15 * n; } },
+    { id: "ember", name: "Ember Touch", rarity: "rare", max: 1, text: "Your hits set the ground on fire",
+      apply: s => { s.ember = true; } },
+    { id: "glass", name: "Glass Cannon", rarity: "legendary", max: 1, text: "+40% damage, but 20% less health",
+      apply: s => { s.might *= 1.4; s.health *= 0.8; } },
+    { id: "angel", name: "Guardian Angel", rarity: "legendary", max: 1, text: "Once per battle, survive a knockout with 20% health",
+      apply: s => { s.angel = 1; } },
+
+    // ----- Pawn: Squire -----
+    { id: "early", piece: "p", name: "Early Promotion", rarity: "rare", max: 2, text: "Promote after one less hit",
+      apply: (s, n) => { s.hitsNeeded -= n; } },
+    { id: "crowned", piece: "p", name: "Long Reign", rarity: "common", max: 3, text: "Promotion lasts 2 seconds longer",
+      apply: (s, n) => { s.powerTime += 2 * n; } },
+    { id: "passant", piece: "p", name: "En Passant", rarity: "legendary", max: 1, text: "Your spear also jabs left and right",
+      apply: s => { s.sideJab = true; } },
+
+    // ----- Knight: Gunman -----
+    { id: "cylinder", piece: "n", name: "Bigger Cylinder", rarity: "common", max: 3, text: "+2 bullets",
+      apply: (s, n) => { s.maxAmmo += 2 * n; } },
+    { id: "loader", piece: "n", name: "Speed Loader", rarity: "common", max: 2, text: "Reload 25% faster",
+      apply: (s, n) => { s.reloadTime *= Math.pow(0.75, n); } },
+    { id: "twin", piece: "n", name: "Twin Revolvers", rarity: "legendary", max: 1, text: "Fire a free second bullet along the next closest L",
+      apply: s => { s.twin = true; } },
+
+    // ----- Bishop: Fire Mage -----
+    { id: "boom", piece: "b", name: "Big Boom", rarity: "common", max: 3, text: "Explosions are 25% bigger",
+      apply: (s, n) => { s.blastSize *= 1 + 0.25 * n; } },
+    { id: "inferno", piece: "b", name: "Inferno", rarity: "rare", max: 2, text: "Flame Trail burns 40% hotter and 1 second longer",
+      apply: (s, n) => { s.fireHeat += 0.4 * n; s.fireExtra += n; } },
+    { id: "split", piece: "b", name: "Meteor Shower", rarity: "legendary", max: 1, text: "Giant fireballs burst into 4 small ones",
+      apply: s => { s.split = true; } },
+
+    // ----- Rook: Tank -----
+    { id: "shells", piece: "r", name: "Heavy Shells", rarity: "common", max: 3, text: "Cannonballs shove 30% harder and do 6% more damage",
+      apply: (s, n) => { s.push *= 1 + 0.3 * n; s.might *= 1 + 0.06 * n; } },
+    { id: "keep", piece: "r", name: "Thick Walls", rarity: "rare", max: 2, text: "Fortress lasts 0.7 seconds longer and heals 12",
+      apply: (s, n) => { s.fortressTime += 0.7 * n; s.fortressHeal += 12 * n; } },
+    { id: "wreck", piece: "r", name: "Demolition", rarity: "rare", max: 2, text: "Wrecking balls smash 1 more piece",
+      apply: (s, n) => { s.smash += n; } },
+
+    // ----- Queen: Assassin -----
+    { id: "shadow", piece: "q", name: "Long Shadow", rarity: "common", max: 2, text: "Shadow Dash goes 20% further and cuts 25% deeper",
+      apply: (s, n) => { s.dashLength *= 1 + 0.2 * n; s.dashDamage *= 1 + 0.25 * n; } },
+    { id: "poison", piece: "q", name: "Poison Blades", rarity: "rare", max: 2, text: "Hits poison for 6 damage over 3 seconds",
+      apply: (s, n) => { s.poison += 2 * n; } },
+    { id: "chain", piece: "q", name: "Encore", rarity: "legendary", max: 1, text: "A dash that hits is ready again in 1.5 seconds",
+      apply: s => { s.encore = true; } },
+
+    // ----- King: Warlord -----
+    { id: "army", piece: "k", name: "Royal Army", rarity: "rare", max: 2, text: "Royal Guard calls 1 more pawn",
+      apply: (s, n) => { s.guards += n; } },
+    { id: "sword", piece: "k", name: "Greatsword", rarity: "common", max: 3, text: "Sword reaches 10% further",
+      apply: (s, n) => { s.range *= 1 + 0.1 * n; } },
+    { id: "decree", piece: "k", name: "Royal Decree", rarity: "legendary", max: 1, text: "Whirlwind also calls a pawn to fight for you",
+      apply: s => { s.decree = true; } }
+  ];
+  const perksById = Object.fromEntries(perkList.map(perk => [perk.id, perk]));
+  const rarityWeights = { common: 60, rare: 30, legendary: 10 };
+
+  // Everything a perk can change, starting from the normal rules
+  function buildStats(type, owned) {
+    const stats = {
+      ...pieceStats[type], might: 1, shotSpeed: 1, chargeTime: CHARGE_TIME, rollWait: ROLL_WAIT, mend: 0,
+      bounces: BOUNCES, bank: BANK_BONUS, lifesteal: 0, thorns: 0, rage: 0, firstStrike: 0, bubble: 0,
+      immuneTime: IMMUNE_TIME, slayer: 0, ember: false, angel: 0,
+      hitsNeeded: HITS_NEEDED, powerTime: POWER_TIME, sideJab: false,
+      maxAmmo: MAX_AMMO, reloadTime: RELOAD_TIME, twin: false,
+      blastSize: 1, fireHeat: 1, fireExtra: 0, split: false,
+      push: CANNON_PUSH, fortressTime: FORTRESS_TIME, fortressHeal: 0, smash: 2,
+      dashLength: DASH_LENGTH, dashDamage: DASH_DAMAGE, poison: 0, encore: false,
+      guards: 2, decree: false
+    };
+    for (const id in owned) {
+      const perk = perksById[id];
+      if (!perk.piece || perk.piece === type) perk.apply(stats, owned[id]);
+    }
+    return stats;
+  }
+
+  let perkMode = false;       // the choice for the next game
+  let gamePerks = false;      // whether the current game uses perks
+  let soloPerks = { mine: {}, theirs: {} }; // kept from game to game
+
+  // Perks belong to a player, not a color, so they survive swapping sides
+  function currentPerks() {
+    return online ? online.perks : soloPerks;
+  }
+  function perksOf(color) {
+    if (!gamePerks) return {};
+    return color === myColor ? currentPerks().mine : currentPerks().theirs;
+  }
+  function countPerks(owned) {
+    return Object.values(owned).reduce((sum, n) => sum + n, 0);
+  }
+
+  // Pick a random perk, where rarer ones come up less often
+  function drawPerk(pool) {
+    let roll = Math.random() * pool.reduce((sum, perk) => sum + rarityWeights[perk.rarity], 0);
+    for (const perk of pool) {
+      roll -= rarityWeights[perk.rarity];
+      if (roll <= 0) return perk;
+    }
+    return pool[pool.length - 1];
+  }
+
+  // Three choices: one for every piece, one for the piece about to fight, and a
+  // wild card. Perks you've already maxed out never come up.
+  function offerPerks(owned, type) {
+    const offers = [];
+    const draw = test => {
+      const pool = perkList.filter(perk => (owned[perk.id] || 0) < perk.max && !offers.includes(perk) && test(perk));
+      if (pool.length > 0) offers.push(drawPerk(pool));
+    };
+    draw(perk => !perk.piece);
+    draw(perk => perk.piece === type);
+    while (offers.length < 3) {
+      const before = offers.length;
+      draw(() => true);
+      if (offers.length === before) break; // everything is maxed out
+    }
+    return offers;
+  }
+
+  function addPerk(owned, id) {
+    owned[id] = (owned[id] || 0) + 1;
+  }
+
+  // ----- The perk screen -----
+  const PERK_LIMIT = 30; // seconds to choose in an online game
+  let perkTimer = null;
+
+  // Show the choices, then call goAhead once both players have picked
+  function choosePerks(attackerSquare, defenderSquare, goAhead) {
+    const typeAt = sq => position[sq.row][sq.col].toLowerCase();
+    const myType = typeAt(duel.youAttack ? attackerSquare : defenderSquare);
+    const theirType = typeAt(duel.youAttack ? defenderSquare : attackerSquare);
+    const offers = offerPerks(currentPerks().mine, myType);
+    duel.perkChoice = { offers: offers, mine: undefined, theirs: undefined, goAhead: goAhead, opened: performance.now() };
+
+    document.getElementById("game").classList.add("hidden");
+    document.getElementById("perks").classList.remove("hidden");
+    document.getElementById("perk-title").textContent = offers.length > 0 ? "Choose a perk" : "You have every perk!";
+    document.getElementById("perk-story").textContent =
+      "Your " + pieceNames[myType] + " is about to fight " +
+      (online ? "your opponent's " : "the computer's ") + pieceNames[theirType] + ".";
+    drawPerkCards();
+    playSound("ready");
+
+    if (!online) {
+      // The computer picks from three of its own
+      const theirs = offerPerks(currentPerks().theirs, theirType);
+      const pick = theirs[Math.floor(Math.random() * theirs.length)];
+      duel.perkChoice.theirs = pick ? pick.id : null;
+    } else {
+      let left = PERK_LIMIT;
+      const tick = () => {
+        document.getElementById("perk-wait").textContent = duel.perkChoice.mine !== undefined
+          ? "Waiting for your opponent to choose..." : left + " seconds to choose";
+        if (left-- <= 0 && duel.perkChoice.mine === undefined) pickPerk(offers.length > 0 ? offers[0].id : null);
+      };
+      tick();
+      perkTimer = setInterval(tick, 1000);
+    }
+    if (offers.length === 0) pickPerk(null);
+  }
+
+  function describePerks(owned) {
+    const names = Object.keys(owned).map(id => perksById[id].name + (owned[id] > 1 ? " x" + owned[id] : ""));
+    return names.length > 0 ? names.join(", ") : "none yet";
+  }
+
+  function drawPerkCards() {
+    const { offers } = duel.perkChoice;
+    const { mine, theirs } = currentPerks();
+    const box = document.getElementById("perk-cards");
+    box.innerHTML = "";
+    offers.forEach((perk, i) => {
+      const have = mine[perk.id] || 0;
+      const card = document.createElement("button");
+      card.className = "perk-card " + perk.rarity;
+      const add = (tag, className, text) => {
+        const part = document.createElement(tag);
+        part.className = className;
+        part.textContent = text;
+        card.appendChild(part);
+      };
+      add("span", "perk-kind", perk.rarity[0].toUpperCase() + perk.rarity.slice(1) + ", " +
+          (perk.piece ? pieceNames[perk.piece] + " only" : "all pieces"));
+      add("b", "perk-name", perk.name);
+      add("span", "perk-text", perk.text);
+      add("span", "perk-stack", "You have " + have + " of " + perk.max);
+      card.title = "Press " + (i + 1);
+      card.addEventListener("click", () => pickPerk(perk.id));
+      box.appendChild(card);
+    });
+    document.getElementById("perk-mine").textContent = describePerks(mine);
+    document.getElementById("perk-theirs").textContent = describePerks(theirs);
+    document.getElementById("perk-theirs-name").textContent = online ? "Your opponent's perks: " : "The computer's perks: ";
+    document.getElementById("perk-wait").textContent = "";
+  }
+
+  function pickPerk(id) {
+    const choice = duel && duel.perkChoice;
+    if (!choice || choice.mine !== undefined) return;
+    // Ignore clicks in the first moment, in case you were clicking the board
+    if (id !== null && performance.now() - choice.opened < 500) return;
+    choice.mine = id;
+    if (id !== null) playSound("promote");
+    send({ type: "perk", id: id });
+    [...document.getElementById("perk-cards").children].forEach((card, i) => {
+      card.disabled = true;
+      card.classList.toggle("picked", choice.offers[i].id === id);
+    });
+    if (online) document.getElementById("perk-wait").textContent = "Waiting for your opponent to choose...";
+    startIfBothPicked();
+  }
+
+  // Your opponent's pick arrived. Only allow perks that exist and aren't maxed out
+  function receivePerk(id) {
+    const choice = duel && duel.perkChoice;
+    if (!choice || choice.theirs !== undefined) return;
+    const isAllowed = typeof id === "string" && Object.keys(perksById).includes(id) &&
+      (currentPerks().theirs[id] || 0) < perksById[id].max;
+    choice.theirs = isAllowed ? id : null;
+    startIfBothPicked();
+  }
+
+  function startIfBothPicked() {
+    const choice = duel.perkChoice;
+    if (choice.mine === undefined || choice.theirs === undefined) return;
+    if (choice.mine !== null) addPerk(currentPerks().mine, choice.mine);
+    if (choice.theirs !== null) addPerk(currentPerks().theirs, choice.theirs);
+    duel.perkChoice = null;
+    closePerkScreen();
+    choice.goAhead();
+  }
+
+  function closePerkScreen() {
+    clearInterval(perkTimer);
+    document.getElementById("perks").classList.add("hidden");
+  }
+
   // The middle of a chess square, in arena coordinates
   function squareCenter(sq) {
     return { x: sq.col * SQUARE + SQUARE / 2, y: sq.row * SQUARE + SQUARE / 2 };
@@ -2011,13 +2375,15 @@
     const makeFighter = (sq, bonus) => {
       const letter = position[sq.row][sq.col];
       const type = letter.toLowerCase();
-      const health = pieceStats[type].health * bonus;
+      const stats = buildStats(type, perksOf(colorOf(letter)));
+      const health = stats.health * bonus;
       const start = squareCenter(sq);
-      return { type: type, forward: colorOf(letter) === "white" ? -1 : 1, x: start.x, y: start.y,
+      return { stats: stats, bubble: stats.bubble, angel: stats.angel, hasHit: false, poisoned: 0,
+               type: type, forward: colorOf(letter) === "white" ? -1 : 1, x: start.x, y: start.y,
                health: health, maxHealth: health, wait: 0.3, leap: null, hurt: 0,
-               special: pieceStats[type].specialWait * 0.4, // specials aren't ready right away
-               hits: 0, power: 0, ammo: MAX_AMMO, reload: 0, fortress: 0,
-               trail: 0, nextFire: 0, burned: 0, rollWait: 0, rolling: 0,
+               special: stats.specialWait * 0.4, // specials aren't ready right away
+               hits: 0, power: 0, ammo: stats.maxAmmo, reload: 0, fortress: 0,
+               trail: 0, nextFire: 0, burned: 0, immune: 0, hitBy: null, rollWait: 0, rolling: 0,
                holding: false, charge: 0, wantsAttack: 0, wantsCharged: 0, pushX: 0, pushY: 0 };
     };
     const attacker = makeFighter(attackerSquare, ATTACKER_BONUS);
@@ -2137,7 +2503,8 @@
     const d = Math.SQRT1_2; // makes diagonal shots the same speed as straight ones
     const diagonals = [[d, d], [d, -d], [-d, d], [-d, -d]];
     if (fighter.type === "p") {
-      return [[d, fighter.forward * d], [-d, fighter.forward * d]];
+      const jabs = [[d, fighter.forward * d], [-d, fighter.forward * d]];
+      return fighter.stats.sideJab ? [...jabs, [1, 0], [-1, 0]] : jabs; // the En Passant perk
     }
     if (fighter.type === "n") return knightJumps.map(([y, x]) => [x / Math.sqrt(5), y / Math.sqrt(5)]);
     if (fighter.type === "b") return diagonals;
@@ -2165,19 +2532,83 @@
     if (fighter.leap) return false;                // can't be hit while leaping or dashing
     if (attacker.power > 0) damage *= POWER_DAMAGE; // promoted squire
     if (fighter.fortress > 0) damage *= FORTRESS_DAMAGE;
+    damage *= attacker.stats.might;
+    if (isCornered(attacker)) damage *= 1 + 0.2 * attacker.stats.rage;
+    if (fightValues[fighter.type] > fightValues[attacker.type]) damage *= 1 + attacker.stats.slayer;
     fighter.health = Math.max(0, fighter.health - damage);
+
+    if (fighter.health === 0 && fighter.angel > 0) { // Guardian Angel
+      fighter.angel--;
+      fighter.health = fighter.maxHealth * 0.2;
+      fighter.immune = 1.2;
+      fighter.hitBy = null;
+      addEvent(fight, "promote", fighter.x, fighter.y);
+    }
     return true;
   }
 
+  function isCornered(fighter) {
+    return fighter.stats.rage > 0 && fighter.health < fighter.maxHealth * 0.35;
+  }
+
+  // Burning and poison: lots of tiny damage, shown a few points at a time
+  function scorch(fight, index, damage) {
+    const fighter = fight.fighters[index];
+    const before = fighter.health;
+    hurt(fight, index, damage);
+    fighter.burned += Math.max(0, before - fighter.health);
+    if (fighter.burned >= 4) {
+      addEvent(fight, "burn", fighter.x, fighter.y, fighter.burned, index);
+      fighter.burned = 0;
+    }
+  }
+
+  // After a hit, a fighter can't be hit again for a moment. Shots fired together
+  // share a volley number, so a whole volley can still land at once.
+  function isImmune(fighter, volley) {
+    return fighter.immune > 0 && (volley === null || fighter.hitBy !== volley);
+  }
+
   // A single hit, as opposed to burning. It flashes, and charges up a squire.
-  function hit(fight, index, damage) {
+  function hit(fight, index, damage, volley = null) {
     const target = fight.fighters[index];
+    if (isImmune(target, volley) || target.leap) return false;
+    const attacker = fight.fighters[1 - index];
+    const stats = attacker.stats;
+    if (target.bubble > 0) { // Bubble Shield soaks up the whole hit
+      target.bubble--;
+      target.immune = target.stats.immuneTime;
+      target.hitBy = null;
+      addEvent(fight, "pop", target.x, target.y);
+      return true;
+    }
+    if (!attacker.hasHit) damage *= 1 + stats.firstStrike;
+    attacker.hasHit = true;
+
     const before = target.health;
     if (!hurt(fight, index, damage)) return false;
-    addEvent(fight, "hit", target.x, target.y, before - target.health, index);
+    const dealt = Math.max(0, before - target.health);
+    addEvent(fight, "hit", target.x, target.y, dealt, index);
     target.hurt = 0.15;
-    const attacker = fight.fighters[1 - index];
-    if (attacker.type === "p" && attacker.power === 0) attacker.hits = Math.min(HITS_NEEDED, attacker.hits + 1);
+    if (target.immune === 0) {
+      target.immune = target.stats.immuneTime;
+      target.hitBy = volley;
+    }
+    if (attacker.type === "p" && attacker.power === 0) {
+      attacker.hits = Math.min(stats.hitsNeeded, attacker.hits + 1);
+    }
+
+    // Perks that happen on a hit
+    attacker.health = Math.min(attacker.maxHealth, attacker.health + dealt * stats.lifesteal);
+    if (stats.poison > 0) target.poisoned = 3;
+    if (stats.ember) fight.fires.push({ x: target.x, y: target.y, owner: 1 - index, age: 0, heat: 1 });
+    if (target.stats.thorns > 0) { // it can't knock anyone out
+      const thorns = Math.min(attacker.health - 1, dealt * target.stats.thorns);
+      if (thorns >= 1) {
+        attacker.health -= thorns;
+        addEvent(fight, "burn", attacker.x, attacker.y, thorns, 1 - index);
+      }
+    }
     return true;
   }
 
@@ -2193,30 +2624,38 @@
   }
 
   // Charged shots can be stronger, bigger, faster, reach further or smash cover
-  function shoot(fight, index, [dx, dy], { power = 1, grow = 1, reach = 1, pace = 1, blast = FIREBALL_BLAST, smash = 0 } = {}) {
+  function shoot(fight, index, [dx, dy], { power = 1, grow = 1, reach = 1, pace = 1, blast = FIREBALL_BLAST, smash = 0, split = false } = {}) {
     const me = fight.fighters[index];
-    const stats = pieceStats[me.type];
+    const stats = me.stats;
     const weapon = weapons[stats.weapon];
-    const speed = weapon.speed * pace;
-    fight.bolts.push({ kind: stats.weapon, x: me.x, y: me.y, vx: dx * speed, vy: dy * speed,
+    const speed = weapon.speed * pace * stats.shotSpeed;
+    fight.bolts.push({ volley: me.volley, kind: stats.weapon, x: me.x, y: me.y, vx: dx * speed, vy: dy * speed,
                        size: weapon.size * grow, damage: stats.damage * power, owner: index,
-                       life: stats.range * reach / speed, bounces: BOUNCES, didBounce: false,
-                       blast: blast, smash: smash });
+                       life: stats.range * reach / speed, bounces: stats.bounces, didBounce: false,
+                       bank: stats.bank, push: stats.push, split: split,
+                       blast: blast * stats.blastSize, smash: smash });
   }
 
   function attack(fight, index) {
     const me = fight.fighters[index];
     const enemy = fight.fighters[1 - index];
-    const stats = pieceStats[me.type];
+    const stats = me.stats;
     me.wait = stats.wait;
+    me.volley = fight.eventCount; // a new number for each attack
     addEvent(fight, stats.weapon || "swing", me.x, me.y);
 
     if (me.type === "k") {
       blast(fight, index, me.x, me.y, stats.range, stats.damage);
     } else if (me.type === "n") {
-      shoot(fight, index, gunDirection(me, enemy));
+      const closest = gunDirection(me, enemy);
+      shoot(fight, index, closest);
+      if (stats.twin) { // Twin Revolvers: the second closest direction
+        const aim = ([x, y]) => x * (enemy.x - me.x) + y * (enemy.y - me.y);
+        const others = shotDirections(me).filter(([x, y]) => x !== closest[0] || y !== closest[1]);
+        shoot(fight, index, others.reduce((a, b) => aim(b) > aim(a) ? b : a));
+      }
       me.ammo--;
-      if (me.ammo === 0) me.reload = RELOAD_TIME;
+      if (me.ammo === 0) me.reload = stats.reloadTime;
     } else {
       for (const direction of shotDirections(me)) shoot(fight, index, direction);
     }
@@ -2226,8 +2665,9 @@
   function chargedAttack(fight, index) {
     const me = fight.fighters[index];
     const enemy = fight.fighters[1 - index];
-    const stats = pieceStats[me.type];
+    const stats = me.stats;
     me.wait = stats.wait * 1.5;
+    me.volley = fight.eventCount;
     addEvent(fight, stats.weapon || "swing", me.x, me.y);
     addEvent(fight, "release", me.x, me.y);
 
@@ -2241,12 +2681,12 @@
         shoot(fight, index, [Math.cos(angle), Math.sin(angle)]);
       }
       me.ammo = 0;
-      me.reload = RELOAD_TIME;
+      me.reload = stats.reloadTime;
     // Only these two heavy shots can break the pieces used as cover
     } else if (me.type === "b") {   // a giant fireball that destroys the piece it hits
-      shoot(fight, index, gunDirection(me, enemy), { power: 1.7, grow: 2, blast: 120, smash: 1 });
+      shoot(fight, index, gunDirection(me, enemy), { power: 1.7, grow: 2, blast: 120, smash: 1, split: stats.split });
     } else if (me.type === "r") {   // a wrecking ball that destroys two pieces of cover
-      shoot(fight, index, gunDirection(me, enemy), { power: 1.7, grow: 1.7, smash: 2 });
+      shoot(fight, index, gunDirection(me, enemy), { power: 1.7, grow: 1.7, smash: stats.smash });
     } else if (me.type === "q") {   // two volleys, one behind the other
       for (const direction of shotDirections(me)) {
         shoot(fight, index, direction);
@@ -2254,6 +2694,7 @@
       }
     } else {                        // whirlwind
       blast(fight, index, me.x, me.y, stats.range * 1.5, stats.damage * 1.7);
+      if (stats.decree) callGuards(fight, index, 1);
     }
   }
 
@@ -2264,7 +2705,7 @@
     let dx = input.x, dy = input.y;
     if (dx === 0 && dy === 0) { dx = me.x - enemy.x; dy = me.y - enemy.y; }
     const length = Math.hypot(dx, dy) || 1;
-    me.rollWait = ROLL_WAIT;
+    me.rollWait = me.stats.rollWait;
     me.rolling = ROLL_TIME;
     me.leap = { kind: "roll", dx: dx / length, dy: dy / length, speed: ROLL_SPEED, left: ROLL_TIME, didHit: false };
     addEvent(fight, "roll", me.x, me.y);
@@ -2273,20 +2714,20 @@
   // ----- Special moves -----
 
   function specialReady(me) {
-    if (me.type === "p") return me.hits >= HITS_NEEDED && me.power === 0;
+    if (me.type === "p") return me.hits >= me.stats.hitsNeeded && me.power === 0;
     return me.special === 0;
   }
 
   function useSpecial(fight, index, input) {
     const me = fight.fighters[index];
     const enemy = fight.fighters[1 - index];
-    me.special = pieceStats[me.type].specialWait;
+    me.special = me.stats.specialWait;
     const names = { p: "promote", n: "leap", b: "trail", r: "fortress", q: "dash", k: "guards" };
     addEvent(fight, names[me.type], me.x, me.y);
 
     if (me.type === "p") {          // Promotion
       me.hits = 0;
-      me.power = POWER_TIME;
+      me.power = me.stats.powerTime;
       me.health = Math.min(me.maxHealth, me.health + 15);
       blast(fight, index, me.x, me.y, 60, 0);
     } else if (me.type === "n") {   // Trick Leap
@@ -2298,18 +2739,26 @@
       me.trail = TRAIL_TIME;
       me.nextFire = 0;
     } else if (me.type === "r") {   // Fortress
-      me.fortress = FORTRESS_TIME;
+      me.fortress = me.stats.fortressTime;
+      me.health = Math.min(me.maxHealth, me.health + me.stats.fortressHeal);
     } else if (me.type === "q") {   // Shadow Dash: at the enemy, unless you're moving away
       let dx = enemy.x - me.x, dy = enemy.y - me.y;
       if (input.x * dx + input.y * dy < 0) { dx = input.x; dy = input.y; }
       const length = Math.hypot(dx, dy) || 1;
-      me.leap = { dx: dx / length, dy: dy / length, speed: DASH_SPEED, left: DASH_LENGTH / DASH_SPEED,
+      me.leap = { dx: dx / length, dy: dy / length, speed: DASH_SPEED, left: me.stats.dashLength / DASH_SPEED,
                   kind: "dash", didHit: false };
     } else {                        // Royal Guard
-      for (const side of [-40, 40]) {
-        const spot = settle(fight, { x: me.x + side, y: me.y });
-        fight.guards.push({ x: spot.x, y: spot.y, owner: index, life: GUARD_TIME, wait: 0.4 });
-      }
+      callGuards(fight, index, me.stats.guards);
+    }
+  }
+
+  // Pawns that fight for the king, starting in a ring around him
+  function callGuards(fight, index, count) {
+    const me = fight.fighters[index];
+    for (let i = 0; i < count; i++) {
+      const angle = Math.PI + i / count * Math.PI * 2;
+      const spot = settle(fight, { x: me.x + Math.cos(angle) * 40, y: me.y + Math.sin(angle) * 40 });
+      fight.guards.push({ x: spot.x, y: spot.y, owner: index, life: GUARD_TIME, wait: 0.4 });
     }
   }
 
@@ -2322,7 +2771,8 @@
     me.x = Math.max(FIGHTER_SIZE, Math.min(ARENA - FIGHTER_SIZE, me.x + leap.dx * leap.speed * time));
     me.y = Math.max(FIGHTER_SIZE, Math.min(ARENA - FIGHTER_SIZE, me.y + leap.dy * leap.speed * time));
     if (leap.kind === "dash" && !leap.didHit && Math.hypot(enemy.x - me.x, enemy.y - me.y) < 45) {
-      leap.didHit = hit(fight, 1 - index, DASH_DAMAGE);
+      leap.didHit = hit(fight, 1 - index, me.stats.dashDamage);
+      if (leap.didHit && me.stats.encore) me.special = Math.min(me.special, 1.5);
     }
     if (leap.kind === "roll") Object.assign(me, settle(fight, me)); // rolls can't go through pieces
     leap.left -= dt;
@@ -2330,10 +2780,11 @@
 
     me.leap = null;
     Object.assign(me, settle(fight, me));
+    if (leap.kind === "jump") me.volley = fight.eventCount;
     if (leap.kind === "jump") { // the gunman lands firing in every direction, with a full gun
       for (const direction of shotDirections(me)) shoot(fight, index, direction);
       addEvent(fight, "bullet", me.x, me.y);
-      me.ammo = MAX_AMMO;
+      me.ammo = me.stats.maxAmmo;
       me.reload = 0;
     }
   }
@@ -2349,7 +2800,9 @@
     fight.events = fight.events.filter(event => event.time > fight.time - 0.5);
 
     fight.fighters.forEach((me, index) => stepFighter(fight, index, inputs[index], dt));
+    fight.newBolts = [];
     fight.bolts = fight.bolts.filter(bolt => stepBolt(fight, bolt, dt));
+    fight.bolts.push(...fight.newBolts);
     fight.fires = fight.fires.filter(fire => stepFire(fight, fire, dt));
     fight.guards = fight.guards.filter(guard => stepGuard(fight, guard, dt));
     fight.waves = fight.waves.filter(wave => (wave.age += dt) < 0.3);
@@ -2388,13 +2841,13 @@
 
   function stepFighter(fight, index, input, dt) {
     const me = fight.fighters[index];
-    for (const timer of ["wait", "hurt", "special", "power", "fortress", "trail", "rollWait", "rolling", "wantsAttack", "wantsCharged"]) {
+    for (const timer of ["wait", "hurt", "special", "power", "fortress", "trail", "rollWait", "rolling", "immune", "wantsAttack", "wantsCharged"]) {
       me[timer] = Math.max(0, me[timer] - dt);
     }
     if (me.reload > 0) {
       me.reload = Math.max(0, me.reload - dt);
       if (me.reload === 0) {
-        me.ammo = MAX_AMMO;
+        me.ammo = me.stats.maxAmmo;
         addEvent(fight, "reload", me.x, me.y);
       }
     }
@@ -2402,10 +2855,16 @@
 
     // Walking, plus any push from a cannonball
     const length = Math.max(1, Math.hypot(input.x, input.y)); // diagonals aren't faster
-    let speed = pieceStats[me.type].speed;
+    if (me.stats.mend > 0) me.health = Math.min(me.maxHealth, me.health + me.stats.mend * dt);
+    if (me.poisoned > 0) {
+      me.poisoned = Math.max(0, me.poisoned - dt);
+      scorch(fight, index, fight.fighters[1 - index].stats.poison * dt);
+    }
+    let speed = me.stats.speed;
+    if (isCornered(me)) speed *= 1 + 0.15 * me.stats.rage;
     if (me.power > 0) speed *= POWER_SPEED;
     if (fight.underdog === 1 - index) {
-      speed = Math.max(speed, pieceStats[fight.fighters[1 - index].type].speed * HUNTER_SPEED);
+      speed = Math.max(speed, fight.fighters[1 - index].stats.speed * HUNTER_SPEED);
     }
     if (me.charge > 0.25) speed *= CHARGE_SLOW;
     if (me.fortress > 0) speed = 0;
@@ -2421,7 +2880,7 @@
       me.nextFire -= dt;
       if (me.nextFire <= 0) {
         me.nextFire = 0.13;
-        fight.fires.push({ x: me.x, y: me.y, owner: index, age: 0 });
+        fight.fires.push({ x: me.x, y: me.y, owner: index, age: -me.stats.fireExtra, heat: me.stats.fireHeat });
       }
     }
 
@@ -2444,11 +2903,11 @@
       } else if (me.reload === 0) {
         const before = me.charge;
         me.charge += dt;
-        if (before < CHARGE_TIME && me.charge >= CHARGE_TIME) addEvent(fight, "ready", me.x, me.y, 0, index);
+        if (before < me.stats.chargeTime && me.charge >= me.stats.chargeTime) addEvent(fight, "ready", me.x, me.y, 0, index);
       }
     } else if (me.holding) {
       me.holding = false;
-      if (me.charge >= CHARGE_TIME) me.wantsCharged = 0.5; // waits if the last attack isn't finished
+      if (me.charge >= me.stats.chargeTime) me.wantsCharged = 0.5; // waits if the last attack isn't finished
       me.charge = 0;
     }
     if (me.wantsCharged > 0 && me.wait === 0 && me.reload === 0) {
@@ -2463,6 +2922,17 @@
   }
 
   // Each of these returns false when the thing should disappear
+  function splitFireball(fight, bolt) {
+    if (!bolt.split) return;
+    const speed = weapons.fire.speed;
+    for (const [dx, dy] of diagonal) {
+      fight.newBolts.push({ volley: fight.eventCount, kind: "fire", x: bolt.x, y: bolt.y,
+                            vx: dx * Math.SQRT1_2 * speed, vy: dy * Math.SQRT1_2 * speed,
+                            size: weapons.fire.size, damage: pieceStats.b.damage * 0.5, owner: bolt.owner,
+                            life: 0.8, bounces: 1, didBounce: false, bank: bolt.bank, blast: FIREBALL_BLAST, smash: 0 });
+    }
+  }
+
   function stepBolt(fight, bolt, dt) {
     bolt.x += bolt.vx * dt;
     bolt.y += bolt.vy * dt;
@@ -2470,15 +2940,18 @@
     const enemyIndex = 1 - bolt.owner;
     const enemy = fight.fighters[enemyIndex];
 
-    if (!enemy.leap && Math.hypot(enemy.x - bolt.x, enemy.y - bolt.y) < FIGHTER_SIZE + bolt.size) {
-      hit(fight, enemyIndex, bolt.damage * (bolt.didBounce ? BANK_BONUS : 1));
+    // Shots fly straight through anyone who is leaping or was just hit
+    if (!enemy.leap && !isImmune(enemy, bolt.volley) &&
+        Math.hypot(enemy.x - bolt.x, enemy.y - bolt.y) < FIGHTER_SIZE + bolt.size) {
+      hit(fight, enemyIndex, bolt.damage * (bolt.didBounce ? bolt.bank || BANK_BONUS : 1), bolt.volley);
       if (bolt.didBounce) addEvent(fight, "bank", enemy.x, enemy.y, 0, enemyIndex);
       if (bolt.kind === "cannon" && enemy.fortress === 0) {
-        enemy.pushX += bolt.vx * CANNON_PUSH;
-        enemy.pushY += bolt.vy * CANNON_PUSH;
+        enemy.pushX += bolt.vx * (bolt.push || CANNON_PUSH);
+        enemy.pushY += bolt.vy * (bolt.push || CANNON_PUSH);
       }
       if (bolt.kind === "fire") addEvent(fight, "blast", bolt.x, bolt.y);
       if (bolt.kind === "fire") blast(fight, bolt.owner, bolt.x, bolt.y, bolt.blast, 0);
+      splitFireball(fight, bolt);
       return false;
     }
 
@@ -2514,6 +2987,7 @@
     if (isDone && bolt.kind === "fire") {
       addEvent(fight, "blast", bolt.x, bolt.y);
       blast(fight, bolt.owner, bolt.x, bolt.y, bolt.blast, bolt.damage / 2);
+      splitFireball(fight, bolt);
     }
     return !isDone;
   }
@@ -2522,13 +2996,7 @@
     fire.age += dt;
     const enemy = fight.fighters[1 - fire.owner];
     if (Math.hypot(enemy.x - fire.x, enemy.y - fire.y) < FIRE_SIZE + 10) {
-      const before = enemy.health;
-      hurt(fight, 1 - fire.owner, FIRE_DAMAGE * dt);
-      enemy.burned += before - enemy.health; // show burning a few points at a time
-      if (enemy.burned >= 4) {
-        addEvent(fight, "burn", enemy.x, enemy.y, enemy.burned, 1 - fire.owner);
-        enemy.burned = 0;
-      }
+      scorch(fight, 1 - fire.owner, FIRE_DAMAGE * (fire.heat || 1) * dt);
     }
     return fire.age < FIRE_TIME;
   }
@@ -2557,7 +3025,7 @@
   function missDistance(fight, me, enemy) {
     if (me.type === "k") {
       const distance = Math.hypot(enemy.x - me.x, enemy.y - me.y);
-      return distance < pieceStats.k.range ? 0 : Infinity;
+      return distance < me.stats.range ? 0 : Infinity;
     }
     const dx = enemy.x - me.x, dy = enemy.y - me.y;
     let best = Infinity;
@@ -2565,8 +3033,8 @@
       const ahead = dx * sx + dy * sy;
       const miss = Math.abs(dx * sy - dy * sx);
       if (ahead <= 0 || miss > 60 || miss >= best) continue;
-      if (shotLength(fight, me, sx, sy, pieceStats[me.type].range,
-                     weapons[pieceStats[me.type].weapon].size) > ahead - FIGHTER_SIZE) best = miss;
+      if (shotLength(fight, me, sx, sy, me.stats.range,
+                     weapons[me.stats.weapon].size) > ahead - FIGHTER_SIZE) best = miss;
     }
     return best;
   }
@@ -2591,7 +3059,7 @@
       if (score >= bestScore) continue;
       const settled = settle(fight, spot);
       if (Math.hypot(settled.x - spot.x, settled.y - spot.y) > 5) continue; // something is there
-      const miss = missDistance(fight, { type: me.type, forward: me.forward, x: spot.x, y: spot.y }, enemy);
+      const miss = missDistance(fight, { ...me, x: spot.x, y: spot.y }, enemy);
       if (miss < 30) { bestScore = score; best = spot; }
     }
     return best;
@@ -2615,14 +3083,14 @@
     if (me.type === "n") return inDanger || distance < 130 || (me.reload > 0 && distance < 350);
     if (me.type === "b") return distance < 230;
     if (me.type === "r") return inDanger;
-    if (me.type === "q") return distance < DASH_LENGTH;
+    if (me.type === "q") return distance < me.stats.dashLength;
     return distance < 400;
   }
 
   function computerInput(fight, index) {
     const me = fight.fighters[index];
     const enemy = fight.fighters[1 - index];
-    const stats = pieceStats[me.type];
+    const stats = me.stats;
     const goal = findAttackSpot(fight, me, enemy);
 
     // Look at standing still and 8 directions, and pick the best spot
@@ -2636,7 +3104,7 @@
         let score = Math.random() * 0.8 - Math.hypot(goal.x - spot.x, goal.y - spot.y) / (isUnderdog ? 90 : 40);
         // An underdog would rather keep its distance
         if (isUnderdog) score += Math.min(350, Math.hypot(enemy.x - spot.x, enemy.y - spot.y)) / 60;
-        const miss = missDistance(fight, { type: me.type, forward: me.forward, x: spot.x, y: spot.y }, enemy);
+        const miss = missDistance(fight, { ...me, x: spot.x, y: spot.y }, enemy);
         if (miss < 30) score += 1.5 - miss / 40;
 
         // Avoid shots that are about to arrive
@@ -2659,7 +3127,7 @@
     // Now and then it charges an attack while it lines up a shot
     let isHolding = false;
     if (me.holding) {
-      isHolding = !(me.charge >= CHARGE_TIME && (isAimed || me.charge > 2));
+      isHolding = !(me.charge >= me.stats.chargeTime && (isAimed || me.charge > 2));
     } else if (!isAimed && me.wait === 0 && me.reload === 0) {
       isHolding = Math.random() < 0.12;
     }
@@ -2682,7 +3150,7 @@
   };
 
   function isFighting() {
-    return duel !== null && duel.youWon === null;
+    return duel !== null && duel.youWon === null && duel.fight !== undefined;
   }
 
   // ----- Explaining the underdog rule -----
@@ -2828,7 +3296,7 @@
     const me = fight.fighters[index];
     if (me.leap) return;
     // Warnings get brighter and thicker as the attack gets closer
-    const full = Math.min(1, me.charge / CHARGE_TIME);
+    const full = Math.min(1, me.charge / me.stats.chargeTime);
     pen.strokeStyle = warning ? "rgba(255, 60, 40, " + (0.25 + 0.6 * full) + ")" : "rgba(240, 194, 75, 0.55)";
     pen.lineWidth = warning ? 4 + 7 * full : 4;
     pen.beginPath();
@@ -2838,15 +3306,15 @@
       pen.arc(toX(landing.x), toY(landing.y), 18, 0, Math.PI * 2);
     }
     if (me.type === "k") {
-      pen.arc(toX(me.x), toY(me.y), pieceStats.k.range * (warning ? 1.5 : 1) * zoom, 0, Math.PI * 2);
+      pen.arc(toX(me.x), toY(me.y), me.stats.range * (warning ? 1.5 : 1) * zoom, 0, Math.PI * 2);
     } else {
-      const size = weapons[pieceStats[me.type].weapon].size;
+      const size = weapons[me.stats.weapon].size;
       // The gunman fires one bullet, and everyone else fires in every direction
       // (a charged fireball or cannonball also goes just one way)
       const isSingle = me.type === "n" || (me.charge > 0.25 && (me.type === "b" || me.type === "r"));
       const lines = isSingle ? [gunDirection(me, enemy)] : shotDirections(me);
       for (const [dx, dy] of lines) {
-        const range = pieceStats[me.type].range * (warning && me.type === "p" ? 1.7 : 1);
+        const range = me.stats.range * (warning && me.type === "p" ? 1.7 : 1);
         const start = 26 / zoom; // begin outside your own ring
         const length = Math.max(start, shotLength(fight, me, dx, dy, range, size));
         pen.moveTo(toX(me.x + dx * start), toY(me.y + dy * start));
@@ -3001,13 +3469,13 @@
   // Your special move, in the corner of the screen
   function drawSpecialMeter(me) {
     const needsHits = me.type === "p" && me.power === 0;
-    const full = me.power > 0 ? me.power / POWER_TIME
-               : needsHits ? me.hits / HITS_NEEDED
-               : 1 - me.special / pieceStats[me.type].specialWait;
+    const full = me.power > 0 ? me.power / me.stats.powerTime
+               : needsHits ? me.hits / me.stats.hitsNeeded
+               : 1 - me.special / me.stats.specialWait;
     const isReady = specialReady(me);
     let text = "E: " + classes[me.type].special;
     if (me.power > 0) text = "Promoted!";
-    else if (needsHits && !isReady) text += " (" + me.hits + "/" + HITS_NEEDED + " hits)";
+    else if (needsHits && !isReady) text += " (" + me.hits + "/" + me.stats.hitsNeeded + " hits)";
     else if (me.type === "n") text += me.reload > 0 ? "   Reloading..." : "   Bullets: " + me.ammo;
 
     pen.fillStyle = "rgba(20, 26, 23, 0.82)";
@@ -3023,7 +3491,7 @@
     pen.fillRect(20, VIEW - 21, 212 * Math.max(0, Math.min(1, full)), 5);
 
     // The dodge roll, on the other side
-    const rollFull = 1 - me.rollWait / ROLL_WAIT;
+    const rollFull = 1 - me.rollWait / me.stats.rollWait;
     pen.fillStyle = "rgba(20, 26, 23, 0.82)";
     pen.fillRect(VIEW - 100, VIEW - 48, 90, 38);
     pen.fillStyle = rollFull === 1 ? "#f0c24b" : "#ecead8";
@@ -3192,6 +3660,54 @@
     pen.globalAlpha = between(0.1, 0.35);
     writeCentered(line[0].toUpperCase() + line.slice(1), 34, 18, "#ffffff");
     pen.globalAlpha = 1;
+    if (isReading() && isAtLesson(fight)) drawValueChart(fight, lessMotion.matches ? 1 : clamp01(duel.readFor / 0.4));
+  }
+
+  // Shown only while the rule is being explained: what each piece is worth in a
+  // battle, with the two fighters lit up so the gap between them is easy to see
+  function drawValueChart(fight, alpha) {
+    const myIndex = myColor === "white" ? 0 : 1;
+    const mine = fight.fighters[myIndex].type, theirs = fight.fighters[1 - myIndex].type;
+    pen.save();
+    pen.globalAlpha = alpha;
+    pen.fillStyle = "rgba(8, 14, 12, 0.93)";
+    pen.fillRect(14, 54, VIEW - 28, 290);
+    writeCentered("What each piece is worth in a battle", 75, 18, "#ffffff");
+
+    ["q", "r", "k", "b", "n", "p"].forEach((type, row) => {
+      const y = 112 + row * 35;
+      const isMine = type === mine, isTheirs = type === theirs;
+      const color = isMine ? "#f0c24b" : isTheirs ? "#ff8a73" : "#61716a";
+      if (isMine || isTheirs) {
+        pen.fillStyle = "rgba(255, 255, 255, 0.1)";
+        pen.fillRect(20, y - 16, VIEW - 40, 32);
+      }
+      pen.globalAlpha = alpha * (isMine || isTheirs ? 1 : 0.55);
+      drawPiece(type, (isMine ? myIndex : 1 - myIndex) === 0, 40, y, 27, 1.5);
+      pen.font = "bold 17px Arial, sans-serif";
+      pen.textAlign = "left";
+      pen.textBaseline = "middle";
+      pen.fillStyle = isMine || isTheirs ? color : "#ecead8";
+      pen.fillText(pieceNames[type][0].toUpperCase() + pieceNames[type].slice(1), 60, y);
+
+      // One block for each point
+      pen.fillStyle = color;
+      for (let i = 0; i < fightValues[type]; i++) pen.fillRect(128 + i * 25, y - 9, 22, 18);
+      pen.fillText(fightValues[type], 128 + fightValues[type] * 25 + 6, y);
+      if (isMine || isTheirs) {
+        pen.textAlign = "right";
+        pen.fillText(isMine ? "You" : "Them", VIEW - 28, y);
+      }
+      pen.globalAlpha = alpha;
+    });
+
+    const times = Math.round(fightValues[fight.underdog === myIndex ? theirs : mine] /
+                             fightValues[fight.underdog === myIndex ? mine : theirs]);
+    writeCentered(fight.underdog === myIndex
+      ? "Their " + pieceNames[theirs] + " is worth " + times + " times as much as your " + pieceNames[mine] + "."
+      : "Your " + pieceNames[mine] + " is worth " + times + " times as much as their " + pieceNames[theirs] + ".",
+      325, 17, "#ffffff");
+    pen.restore();
   }
 
   function writeCentered(text, y, size, color, x = VIEW / 2) {
@@ -3483,6 +3999,27 @@
         pen.translate(-x, -y);
         pen.globalAlpha = 1 - fallen * 0.8;
       }
+      // Just hit: a see-through piece inside a shield that shrinks as it runs out
+      const shield = fight.knockout > 0 ? 0 : Math.min(1, fighter.immune / fighter.stats.immuneTime);
+      if (shield > 0) {
+        pen.beginPath();
+        pen.arc(x, y, 30 + shield * 14, 0, Math.PI * 2);
+        pen.fillStyle = "rgba(255, 255, 255, 0.22)";
+        pen.fill();
+        pen.strokeStyle = "rgba(255, 255, 255, " + (0.35 + 0.6 * shield) + ")";
+        pen.lineWidth = 2 + shield * 4;
+        pen.stroke();
+        pen.globalAlpha = 0.55;
+      }
+      if (fighter.bubble > 0) { // the Bubble Shield perk
+        pen.beginPath();
+        pen.arc(x, y, 37, 0, Math.PI * 2);
+        pen.fillStyle = "rgba(107, 184, 236, 0.25)";
+        pen.fill();
+        pen.strokeStyle = "#6bb8ec";
+        pen.lineWidth = 3;
+        pen.stroke();
+      }
       if (fighter.rolling > 0) { // spin while rolling
         pen.translate(x, y);
         pen.rotate((1 - fighter.rolling / ROLL_TIME) * Math.PI * 2);
@@ -3490,7 +4027,7 @@
         pen.translate(-x, -y);
       }
       if (fighter.charge > 0.1) { // a ring that fills up while charging
-        const full = Math.min(1, fighter.charge / CHARGE_TIME);
+        const full = Math.min(1, fighter.charge / fighter.stats.chargeTime);
         pen.strokeStyle = full === 1 ? "#ffffff" : "#ffe27a";
         pen.lineWidth = full === 1 ? 6 + Math.sin(fight.time * 25) * 2 : 5;
         pen.beginPath();
@@ -3513,6 +4050,8 @@
                 fighter.hurt > 0 ? "#ff6a4d" : null);
       drawGear(fighter.type, x, y, fighter.leap && !fighter.rolling ? 56 : 42, Math.atan2(toY(enemy.y) - y, toX(enemy.x) - x));
 
+      if (shield > 0) pen.globalAlpha = 1; // the health bar stays solid
+
       // Health bar, and a thin line under it that fills up as the next attack gets ready
       const top = y < 60 ? y + 32 : y - 48;
       pen.fillStyle = "#141a17";
@@ -3522,7 +4061,7 @@
       pen.fillRect(x - barWidth / 2, top + 2, barWidth * fighter.health / fighter.maxHealth, 6);
       if (index === myIndex) {
         pen.fillStyle = "#ffffff";
-        pen.fillRect(x - 25, top + 11, 50 * (1 - Math.min(1, fighter.wait / pieceStats[fighter.type].wait)), 2);
+        pen.fillRect(x - 25, top + 11, 50 * (1 - Math.min(1, fighter.wait / fighter.stats.wait)), 2);
       }
       pen.restore();
     });
@@ -3710,7 +4249,7 @@
         fighter.nextX = number(latest.x);
         fighter.nextY = number(latest.y);
         for (const name of ["health", "wait", "hurt", "special", "hits", "power", "ammo", "reload", "fortress",
-                            "charge", "rolling", "rollWait"]) {
+                            "charge", "rolling", "rollWait", "immune", "bubble"]) {
           fighter[name] = number(latest[name]);
         }
         fighter.leap = latest.leap ? true : null;
@@ -3951,13 +4490,13 @@
     openPeer(CODE_PREFIX + code, () => {
       document.getElementById("lobby-code").textContent = code;
       lobbyMessage("Send this code to your opponent. The game starts when they join. " +
-                   rulesText({ battleChance: opponentBattleChance, time: chosenTime }) + ".");
+                   rulesText({ battleChance: opponentBattleChance, time: chosenTime, perks: perkMode }) + ".");
       peer.on("connection", connection => {
         if (online) return connection.close(); // someone is already playing
         connection.on("open", () => {
           if (online) return connection.close();
           // The creator plays white, and their settings are used for battles
-          const rules = { battleChance: opponentBattleChance, time: chosenTime };
+          const rules = { battleChance: opponentBattleChance, time: chosenTime, perks: perkMode };
           connection.send({ type: "start", rules: rules });
           startOnlineGame(connection, "white", rules);
         });
@@ -3981,7 +4520,8 @@
         const between = (value, most) => Math.max(0, Math.min(most, Number(value) || 0));
         const rules = {
           battleChance: between(theirs.battleChance, 100),
-          time: { minutes: between(time.minutes, 180), increment: between(time.increment, 60) }
+          time: { minutes: between(time.minutes, 180), increment: between(time.increment, 60) },
+          perks: theirs.perks === true
         };
         startOnlineGame(connection, "black", rules);
       });
@@ -3990,7 +4530,8 @@
 
   function startOnlineGame(connection, color, rules) {
     clearTimeout(joinTimer);
-    online = { connection: connection, rules: rules, connected: true, host: color === "white" };
+    online = { connection: connection, rules: rules, connected: true, host: color === "white",
+               perks: { mine: {}, theirs: {} } };
     connection.on("data", message => {
       if (online && online.connection === connection) receive(message);
     });
@@ -4020,6 +4561,10 @@
       return;
     }
 
+    if (message.type === "perk") {
+      receivePerk(message.id);
+      return;
+    }
     if (["input", "fight", "fightOver", "lesson"].includes(message.type)) {
       receiveFight(message);
       return;
@@ -4067,6 +4612,7 @@
 
   function opponentLeft() {
     online.connected = false;
+    closePerkScreen();
     if (duel) {
       duel = null;
       updateVolume();
@@ -4101,8 +4647,10 @@
 
     // Online, show the rules so both players know they match
     const line = document.getElementById("rules-line");
-    line.classList.toggle("hidden", !online);
+    line.classList.toggle("hidden", !online && !gamePerks);
     if (online) line.textContent = rulesText(online.rules);
+    else if (gamePerks) line.textContent = "Perk Mode: you have " + countPerks(soloPerks.mine) +
+                                           ", the computer has " + countPerks(soloPerks.theirs);
   }
 
   // ---------- Starting up ----------
@@ -4130,7 +4678,7 @@
       opponentBattleChance = settings.battleChance; // start from your usual setting
       showOpponentBattle();
     }
-    showTimes();
+    showMode();
   }
 
   function showOpponentBattle() {
@@ -4140,6 +4688,19 @@
   document.getElementById("opponent-battle").addEventListener("input", function (event) {
     opponentBattleChance = Number(event.target.value);
     showOpponentBattle();
+  });
+
+  function showMode() {
+    document.getElementById("mode-classic").setAttribute("aria-pressed", String(!perkMode));
+    document.getElementById("mode-perks").setAttribute("aria-pressed", String(perkMode));
+    showTimes();
+  }
+  document.getElementById("mode-classic").addEventListener("click", () => { perkMode = false; showMode(); });
+  document.getElementById("mode-perks").addEventListener("click", () => { perkMode = true; showMode(); });
+  window.addEventListener("keydown", event => { // 1, 2 and 3 pick a perk
+    const choice = duel && duel.perkChoice;
+    const offer = choice && choice.offers[["Digit1", "Digit2", "Digit3"].indexOf(event.code)];
+    if (offer) pickPerk(offer.id);
   });
 
   function showTimes() {
@@ -4164,6 +4725,22 @@
       : "Each side gets " + minutes + plural +
         (increment ? ", plus " + increment + " seconds after every move." : ".") +
         " The clock stops during battles.";
+    if (perkMode) {
+      const help = document.getElementById("time-help");
+      help.textContent = "Choose 1 of 3 perks before every battle. They stack, and last through rematches.";
+      const owned = countPerks(soloPerks.mine);
+      if (setupFrom !== "lobby" && owned > 0) { // solo perks carry over until you reset them
+        help.append(" You have " + owned + ". ");
+        const reset = document.createElement("button");
+        reset.id = "perk-reset";
+        reset.textContent = "Reset perks";
+        reset.addEventListener("click", () => {
+          soloPerks = { mine: {}, theirs: {} };
+          showTimes();
+        });
+        help.appendChild(reset);
+      }
+    }
   }
 
   document.getElementById("setup-start").addEventListener("click", function () {
@@ -4467,7 +5044,7 @@
   });
 
   // Change this date with every new version. It shows in each player's own time zone.
-  const LAST_UPDATED = "2026-12-24T12:36-08:00";
+  const LAST_UPDATED = "2026-12-24T12:52-08:00";
   document.getElementById("last-updated").textContent = "Last updated " +
     new Date(LAST_UPDATED).toLocaleString([], { month: "short", day: "numeric", year: "numeric",
                                                 hour: "numeric", minute: "2-digit" });
